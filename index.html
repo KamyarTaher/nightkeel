@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Nightkeel: a reserve the market cannot see, for Venus loans</title>
+<meta name="description" content="Replay the BNB crash of 4 December 2026 and see when a hidden reserve repays a Venus loan in time, and when it falls short. A simulation: no wallet, no transactions.">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+<script src="prices.js" defer></script>
+<script src="model.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<aside class="disclosure" aria-label="What is simulated"><strong>Simulated NEAR Intents &amp; ZEC wallet · Modeled Venus loan / Read-only BSC fork verified</strong></aside>
+
+<header class="masthead">
+  <a class="brand" href="#rescue">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path class="mark-hull" d="M15.200 1.800v7L7.600 9.100c3.500-1.700 6.200-4.200 7.600-7.300zM16.800 3c1.900 2.700 4.500 4.700 7.600 5.500l-7.600.3zM2.500 10.400c9 1.200 18.500 1 27-1.400-1.500 4.300-6 7-11.500 7.300v6.200h-3.200v-6.200C8.500 16.100 4 14 2.500 10.400z"/><path class="mark-keel" d="M5 26.300c3-2.900 6.800-3.800 11.600-3.800 4.800 0 8 1.300 8 3.700s-3.200 3.700-8 3.700c-4.800 0-8.600-.8-11.600-3.600z"/></svg>
+    Nightkeel
+  </a>
+  <nav aria-label="Sections">
+    <a href="#rescue">Rescue a loan</a>
+    <a href="#crash">Replay the crash</a>
+    <a href="#real">What is real</a>
+    <a href="#checks">Run the checks</a>
+    <a id="source" hidden>Source code</a>
+  </nav>
+</header>
+
+<main>
+<section id="rescue" class="rescue" aria-labelledby="rescue-title">
+  <div class="rescue-intro">
+    <h1 id="rescue-title">The market sees your loan. It does not see your reserve.</h1>
+    <p>Nightkeel is a prototype for people who borrow on Venus. It sets ZEC aside out of sight, and repays part of the loan before anyone can liquidate it.</p>
+  </div>
+
+  <figure class="rescue-figure">
+    <svg id="boat" role="img" aria-labelledby="boat-text"></svg>
+    <figcaption id="boat-text">The boat is as deep as the debt. The water is as deep as the collateral, counted at the 80% Venus allows. When BNB falls, the water gets shallow.</figcaption>
+  </figure>
+
+  <form id="simulator" class="rescue-controls" aria-label="Rescue simulator">
+    <fieldset class="switch">
+      <legend>Look at this loan as</legend>
+      <label><input type="radio" name="view" value="market"><span>the market</span></label>
+      <label><input type="radio" name="view" value="borrower" checked><span>the borrower</span></label>
+    </fieldset>
+
+    <div class="field">
+      <label for="fall">BNB falls by</label>
+      <output id="fall-out" for="fall">0%</output>
+      <input id="fall" type="range" min="0" max="60" step="1" value="0">
+      <p class="presets">
+        <button type="button" data-fall="30">30%: the reserve is enough</button>
+        <button type="button" data-fall="50">50%: it is not</button>
+      </p>
+    </div>
+
+    <div class="field reserve">
+      <label for="reserve">Reserve set aside</label>
+      <output id="reserve-out" for="reserve">$200</output>
+      <input id="reserve" type="range" min="0" max="400" step="10" value="200">
+    </div>
+
+    <ol class="steps">
+      <li><button type="button" id="pay" class="simulated">Pay $200 into the rescue box</button></li>
+      <li><button type="button" id="checked">Call rescueChecked</button></li>
+      <li id="refused" hidden>
+        <button type="button" id="reclaim">Borrower takes it back</button>
+        <button type="button" id="best-effort">Repay anyway</button>
+      </li>
+    </ol>
+
+    <p id="outcome" class="outcome" role="status"></p>
+
+    <dl class="ledger">
+      <div><dt>Debt</dt><dd id="l-debt"></dd></div>
+      <div><dt>Collateral counted</dt><dd id="l-weighted"></dd></div>
+      <div><dt id="l-room-name">Room</dt><dd id="l-room"></dd></div>
+      <div><dt>In the rescue box</dt><dd id="l-box"></dd></div>
+      <div><dt>Back with the borrower</dt><dd id="l-borrower"></dd></div>
+      <div><dt>Paid to the caller</dt><dd>$0</dd></div>
+    </dl>
+    <p class="quiet">Nothing is signed or sent. <button type="button" id="reset" class="link">Start over</button></p>
+  </form>
+</section>
+
+<section id="how" class="how" aria-labelledby="how-title">
+  <h2 id="how-title">How a rescue works</h2>
+  <ol>
+    <li><h3>Set aside</h3><p>Shielded ZEC goes into a confidential NEAR Intents balance.</p><p class="tag simulated">Simulated</p></li>
+    <li><h3>Prepare</h3><p>At health 1.20 the watcher swaps ZEC for USDT inside that balance.</p><p class="tag simulated">Simulated</p></li>
+    <li><h3>Pay</h3><p>At health 1.10 it sends USDT to one fixed address on BNB Chain, the rescue box of this loan.</p><p class="tag simulated">Simulated</p></li>
+    <li><h3>Settle</h3><p>Anyone can make the box repay. Its money goes to that loan or back to the borrower, nowhere else.</p><p class="tag">Contract tested on a fork</p></li>
+  </ol>
+</section>
+
+<section id="crash" class="crash" aria-labelledby="crash-title">
+  <div class="crash-intro">
+    <h2 id="crash-title">On 4 December 2026, BNB lost 16% within an hour</h2>
+    <p>We replayed every second of it against a loan at every liquidation price on the way down, 0.05% apart. The prices are recorded. The loans, each $1,000 with $200 set aside, are modeled.</p>
+  </div>
+
+  <form id="settings" class="settings" aria-label="Replay settings">
+    <div class="field">
+      <label for="trigger">Pay out at health</label>
+      <select id="trigger">
+        <option value="1.03">1.03</option>
+        <option value="1.05">1.05</option>
+        <option value="1.08">1.08</option>
+        <option value="1.1" selected>1.10</option>
+        <option value="1.15">1.15</option>
+        <option value="1.2">1.20</option>
+      </select>
+    </div>
+    <div class="field reserve">
+      <label for="delay">Payout takes</label>
+      <output id="delay-out" for="delay">35 s</output>
+      <input id="delay" type="range" min="5" max="480" step="5" value="35">
+    </div>
+    <div class="field">
+      <label for="loan">Loan liquidated below</label>
+      <output id="loan-out" for="loan"></output>
+      <input id="loan" type="range" min="0" max="262" step="1" value="0">
+    </div>
+    <button type="button" id="worst">Shortest warning</button>
+  </form>
+
+  <figure class="replay-figure">
+    <figcaption id="replay-text" class="figure-title"></figcaption>
+    <div class="plot"><svg id="replay" role="img" aria-labelledby="replay-text"></svg><div class="tip" id="replay-tip" hidden></div></div>
+    <div class="player">
+      <button type="button" id="play">Replay</button>
+      <input id="time" type="range" min="0" max="1000" step="1" value="1000" aria-label="Time in the replay">
+      <dl class="readout">
+        <div><dt>UTC</dt><dd id="r-time"></dd></div>
+        <div><dt>BNB</dt><dd id="r-price"></dd></div>
+        <div><dt>Health alone</dt><dd id="r-alone"></dd></div>
+        <div><dt>Health with the reserve</dt><dd id="r-helped"></dd></div>
+      </dl>
+    </div>
+    <div class="timebar" id="timebar" role="img"><span id="bar-pay"></span><span id="bar-left"></span></div>
+    <p id="verdict" class="outcome"></p>
+  </figure>
+
+  <figure class="all-figure">
+    <figcaption id="all-text" class="figure-title"></figcaption>
+    <div class="plot"><svg id="all" role="img" aria-labelledby="all-text"></svg><div class="tip" id="all-tip" hidden></div></div>
+    <p class="quiet">Each point on the line is one loan. Its height is the time between the payout order and the moment it could be liquidated. Choose any point to replay it.</p>
+    <details>
+      <summary>All triggers as a table</summary>
+      <div class="scroll" tabindex="0" role="region" aria-label="Warning time by trigger">
+      <table id="summary">
+        <thead><tr><th scope="col">Pay out at health</th><th scope="col">Loans</th><th scope="col">Shortest warning</th><th scope="col">1 in 10 below</th><th scope="col">Half below</th><th scope="col">Too late at <span id="late-head">35 s</span></th></tr></thead>
+        <tbody></tbody>
+      </table>
+      </div>
+    </details>
+  </figure>
+</section>
+
+<section id="real" class="real" aria-labelledby="real-title">
+  <h2 id="real-title">What is real on this page</h2>
+  <div class="scroll" tabindex="0" role="region" aria-label="Table of real and simulated parts">
+  <table>
+    <thead><tr><th scope="col">Part</th><th scope="col">Status</th><th scope="col">Where it comes from</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">BNB prices</th><td>Recorded</td><td>Lowest Binance BNB/USDT price of each of 108,000 seconds, 4 December 12:00 to 5 December 18:00 UTC.</td></tr>
+      <tr><th scope="row">Warning times</th><td>Computed</td><td>Worked out in your browser from those prices, and tested against the watcher's own figures.</td></tr>
+      <tr><th scope="row">Rescue contracts</th><td>Tested on a fork</td><td>40 Foundry tests, 10 of them against the real Venus and USDT contracts on a read-only copy of BNB Chain mainnet. There, a loan with a one-fifth reserve was safe after a 35% fall and broke at 37%.</td></tr>
+      <tr><th scope="row">The Venus loans here</th><td>Modeled</td><td>$1,000 of USDT debt against BNB. The page repeats the contract's arithmetic, not a live position.</td></tr>
+      <tr class="simulated"><th scope="row">35-second payout</th><td>Assumed</td><td><a href="https://github.com/nicholas-source/bluetail/blob/HEAD/docs/EVIDENCE.md">Bluetail</a>, another project, reported seven live payouts to BNB Chain that took 25 to 36 seconds. Nightkeel has not measured one.</td></tr>
+      <tr class="simulated"><th scope="row">NEAR Intents</th><td>Simulated</td><td>No partner key, no confidential balance and no payout behind this page.</td></tr>
+      <tr class="simulated"><th scope="row">ZEC wallet</th><td>Simulated</td><td>No shielded transaction was made. There are no transaction numbers to show.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="limits">
+    <h3>What can still go wrong</h3>
+    <ul>
+      <li>The payout is late, Venus pauses repayments, or BNB falls faster than it did that night. The loan can then be liquidated.</li>
+      <li>This is one crash, one kind of collateral, and exchange prices instead of the Venus price feed.</li>
+      <li>The contracts were never deployed and nobody has audited them.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="privacy" class="privacy" aria-labelledby="privacy-title">
+  <h2 id="privacy-title">Who would see what</h2>
+  <p>This is the design, based on the NEAR Intents documentation. NEAR's operators and whoever runs the watcher would see all of it. Nor is it anonymity: a deposit and a payout can often be matched by amount and time.</p>
+  <div class="scroll" tabindex="0" role="region" aria-label="Table of who would see what">
+  <table>
+    <thead><tr><td></td><th scope="col">Everyone</th><th scope="col">NEAR Intents operators</th><th scope="col">Whoever runs the watcher</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">The Venus loan</th><td>Yes, as today</td><td>Yes</td><td>Yes</td></tr>
+      <tr><th scope="row">That a reserve exists, and its size</th><td><strong>No</strong></td><td>Yes</td><td>Yes</td></tr>
+      <tr><th scope="row">The ZEC deposit</th><td>Amount and time, not the sender</td><td>Yes</td><td>Yes</td></tr>
+      <tr><th scope="row">The swap to USDT</th><td><strong>No</strong></td><td>Yes</td><td>Yes</td></tr>
+      <tr><th scope="row">The rescue payment</th><td>Amount and time</td><td>Yes</td><td>Yes</td></tr>
+      <tr><th scope="row">What is left after it</th><td><strong>No</strong>, until a smaller payment than usual shows it is used up</td><td>Yes</td><td>Yes</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section id="checks" class="checks" aria-labelledby="checks-title">
+  <h2 id="checks-title">Run the checks yourself</h2>
+  <p>The repository needs Deno, Foundry and Solidity 0.8.28. No key and no wallet.</p>
+  <pre tabindex="0"><code>bash verify.sh          <span># offline: 44 watcher, 8 page and 30 contract tests</span>
+bash verify.sh --fork   <span># adds 10 tests on a read-only BNB Chain fork</span></code></pre>
+  <p><a href="evidence/verification-2026-12-28.txt">Read the recorded run of 28 December 2026</a>, with the version of every tool.</p>
+</section>
+</main>
+
+<footer>
+  <p>Nightkeel is an unaudited prototype under the MIT licence, built with AI assistance. Automatic loan repayment existed before it, for example in <a href="https://github.com/RaYYeR220/ballast">Ballast</a> on BNB Chain. This page makes no network requests. Set in Alegreya Sans, under the <a href="fonts/OFL.txt">SIL Open Font License</a>.</p>
+</footer>
+<noscript><p class="noscript">The simulator and the replay need JavaScript. The tables on this page do not.</p></noscript>
+</body>
+</html>
