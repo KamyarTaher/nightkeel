@@ -1,0 +1,7 @@
+spike/cache/
+spike/out/
+spike/broadcast/
+watcher/.deno/
+node_modules/
+.env
+.env.*

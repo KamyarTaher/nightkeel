@@ -1,0 +1,24 @@
+Solc 0.8.28 finished in 562.01ms
+
+Ran 8 tests for test/RescueFork.t.sol:RescueForkTest
+[PASS] testFuzz_money_has_only_two_ways_out(address,uint96) (runs: 64, μ: 1021883, ~: 1017982)
+[PASS] test_a_loan_cannot_be_rescued_without_money() (gas: 1113729)
+[PASS] test_a_reserve_of_one_fifth_moves_the_real_breaking_point() (gas: 3263626)
+[PASS] test_an_unlisted_market_is_refused() (gas: 62175)
+[PASS] test_if_repayment_is_paused_the_borrower_gets_the_money_back() (gas: 1430696)
+[PASS] test_leftover_goes_to_the_borrower() (gas: 1004232)
+[PASS] test_rescue_lifts_the_loan_back_above_water() (gas: 1735757)
+Logs:
+  shortfall before rescue, USD 91
+  gas, first rescue (creates the box) 699638
+  gas, next rescue 235385
+
+[PASS] test_without_rescue_the_borrower_pays_the_penalty() (gas: 1290388)
+Logs:
+  debt repaid by the liquidator, USD 1837
+  collateral taken from the borrower, USD 2020
+  penalty, USD 182
+
+Suite result: ok. 8 passed; 0 failed; 0 skipped; finished in 14.51s (13.01s CPU time)
+
+Ran 1 test suite in 14.51s (14.51s CPU time): 8 tests passed, 0 failed, 0 skipped (8 total tests)
