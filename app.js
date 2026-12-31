@@ -1,17 +1,15 @@
-// Draws the page. All figures come from model.js. Nothing here talks to a network or a wallet.
+// The simulator and the replay. All figures come from model.js. Nothing here talks to a network or a wallet.
 (() => {
   const m = globalThis.NightkeelModel;
+  const { money } = m;
+  const { add, line, measure, blank, animate, stop: halt, ease, boat } = globalThis.NightkeelDraw;
   const prices = globalThis.NightkeelPrices;
+  const orderAt = globalThis.NightkeelRule.pay / 100;
   const $ = (id) => document.getElementById(id);
   const still = matchMedia("(prefers-reduced-motion: reduce)");
 
   // --- Small helpers ---
 
-  function money(wei) {
-    const cents = (wei * 100n + m.WAD / 2n) / m.WAD;
-    const whole = (cents / 100n).toString().replace(/\B(?=(\d{3})+$)/g, ",");
-    return "$" + whole + (cents % 100n === 0n ? "" : "." + (cents % 100n).toString().padStart(2, "0"));
-  }
   const quote = (price) => "$" + price.toFixed(2);
   const dollars = (wei) => Number(wei) / Number(m.WAD);
   const clock = (second) => new Date((prices.start + second) * 1000).toISOString();
@@ -22,50 +20,6 @@
     const minutes = Math.round(seconds / 60);
     return minutes < 120 ? minutes + " min" : Math.floor(minutes / 60) + " h " + (minutes % 60) + " min";
   }
-
-  function add(parent, name, attributes = {}, text) {
-    const node = document.createElementNS("http://www.w3.org/2000/svg", name);
-    for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
-    if (text !== undefined) node.textContent = text;
-    parent.append(node);
-    return node;
-  }
-  const line = (parent, x1, y1, x2, y2, style) => add(parent, "line", { x1, y1, x2, y2, class: style });
-
-  // A distance with a stroke at both ends.
-  function measure(parent, x1, y1, x2, y2, style) {
-    line(parent, x1, y1, x2, y2, style);
-    const [dx, dy] = x1 === x2 ? [5, 0] : [0, 5];
-    line(parent, x1 - dx, y1 - dy, x1 + dx, y1 + dy, style);
-    line(parent, x2 - dx, y2 - dy, x2 + dx, y2 + dy, style);
-  }
-
-  function blank(svg) {
-    const { width, height } = svg.getBoundingClientRect();
-    svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
-    svg.replaceChildren();
-    return { width, height };
-  }
-
-  // One running animation per name. Calls draw(0..1).
-  const running = {};
-  function animate(name, ms, draw, done) {
-    cancelAnimationFrame(running[name]);
-    if (ms <= 0) {
-      draw(1);
-      done?.();
-      return;
-    }
-    const start = performance.now();
-    const frame = (now) => {
-      const t = Math.min(1, Math.max(0, now - start) / ms);
-      draw(t);
-      if (t < 1) running[name] = requestAnimationFrame(frame);
-      else done?.();
-    };
-    running[name] = requestAnimationFrame(frame);
-  }
-  const ease = (t) => t * t * (3 - 2 * t);
 
   // --- Rescue a loan ---
 
@@ -79,204 +33,33 @@
   const keelOf = () => loan.debt === m.usd(1000) && loan.borrower === 0n ? dollars(reserve()) : 0;
 
   function drawBoat() {
-    const svg = $("boat");
-    const { width, height } = blank(svg);
-    if (width === 0) return;
-    const wide = width >= 560;
-    const band = 13;
-    const [left, right, top, bottom] = [band, width - band, band, height - band];
-    const sea = top + (bottom - top) * (wide ? 0.27 : 0.31);
-    const perDollar = (bottom - sea) / 1500;
-    const y = (value) => sea + value * perDollar;
-    const middle = width * (wide ? 0.5 : 0.46);
-    const scale = Math.min(1, width / 700);
-    const bed = y(view.weighted);
-    const keelBottom = y(view.debt);
-    const aground = view.debt - view.weighted;
+    const known = asBorrower() || loan.box > 0n;
     // While the drawing moves its numbers move with it. At rest they are exact.
     const moving = view.weighted !== dollars(m.weightedOf(loan)) || view.debt !== dollars(loan.debt);
     const show = (value, exact) => money(moving ? m.usd(Math.round(value)) : exact);
-
-    add(svg, "rect", { x: 0, y: 0, width, height, class: "f-paper" });
-    add(svg, "rect", { x: left, y: sea, width: right - left, height: bottom - sea, class: "f-sea" });
-    line(svg, left, sea, right, sea, "s-thin");
-
-    // Flat under the boat, so the depth can be read off the scale.
-    const reach = Math.min(190, width * 0.27);
-    const [port, starboard] = [middle - reach, middle + reach];
-    const shore = (lift) => {
-      const flat = bed - lift;
-      const [a, b] = [port - left, right - starboard];
-      return `M${left} ${flat - 9}C${left + a * 0.35} ${flat - 15} ${
-        port - a * 0.45
-      } ${flat} ${port} ${flat}` +
-        `L${starboard} ${flat}C${starboard + b * 0.4} ${flat} ${right - b * 0.4} ${flat - 14} ${right} ${
-          flat - 6
-        }` +
-        `L${right} ${bottom}L${left} ${bottom}Z`;
-    };
-    const defs = add(svg, "defs");
-    add(add(defs, "clipPath", { id: "in-water" }), "rect", {
-      x: left,
-      y: sea,
-      width: right - left,
-      height: bottom - sea,
-    });
-    add(add(defs, "clipPath", { id: "in-ground" }), "path", { d: shore(0) });
-    add(svg, "path", { d: shore(24), class: "f-shoal", "clip-path": "url(#in-water)" });
-
-    const heel = Math.max(0, Math.min(4.5, aground / 60));
-    const tilt = `rotate(${heel} ${middle} ${sea})`;
-    const boat = add(svg, "g", { transform: tilt });
-    const ground = add(svg, "g");
-    add(ground, "path", { d: shore(0), class: "f-land s-coast" });
-    const buried = add(add(svg, "g", { "clip-path": "url(#in-ground)" }), "g", { transform: tilt });
-
-    const at = (x, dy) => `${middle + x * scale} ${sea + dy * scale}`;
-    const spread = Math.max(0, view.keel);
-    const finBottom = keelBottom - spread * perDollar;
-    const fin = `M${middle - 34 * scale} ${sea + 26 * scale}L${middle + 30 * scale} ${sea + 26 * scale}` +
-      `L${middle + 15 * scale} ${finBottom}L${middle - 15 * scale} ${finBottom}Z`;
-    const bulbHeight = spread * perDollar;
-    const bulbTop = finBottom + view.drop * 34;
-    const [nose, tail] = [(74 + spread / 9) * scale, (92 + spread / 6) * scale];
-    const bulb = `M${middle - tail} ${bulbTop + bulbHeight * 0.62}` +
-      `C${middle - tail * 0.5} ${bulbTop + bulbHeight * 0.12} ${middle - 30 * scale} ${bulbTop} ${
-        middle + nose * 0.2
-      } ${bulbTop}C${middle + nose * 0.86} ${bulbTop} ${middle + nose} ${bulbTop + bulbHeight * 0.26} ${
-        middle + nose
-      } ${bulbTop + bulbHeight * 0.5}C${middle + nose} ${bulbTop + bulbHeight * 0.76} ${
-        middle + nose * 0.8
-      } ${bulbTop + bulbHeight} ${middle + nose * 0.2} ${bulbTop + bulbHeight}C${middle - 34 * scale} ${
-        bulbTop + bulbHeight
-      } ${middle - tail * 0.55} ${bulbTop + bulbHeight * 0.96} ${middle - tail} ${
-        bulbTop + bulbHeight * 0.62
-      }Z`;
-
-    // Sails, rudder and hull.
-    const mast = (sea - top - (wide ? 14 : 60)) / scale;
-    add(boat, "path", {
-      d: `M${at(8, -mast)}C${at(-34, -mast * 0.62)} ${at(-84, -92)} ${at(-128, -56)}L${at(8, -56)}Z`,
-      class: "f-sail s-thin",
-    });
-    add(boat, "path", {
-      d: `M${at(20, -mast + 12)}C${at(50, -mast * 0.6)} ${at(104, -88)} ${at(156, -50)}L${at(26, -56)}Z`,
-      class: "f-sail s-thin",
-    });
-    add(boat, "path", { d: `M${at(13, -mast)}L${at(13, -30)}`, class: "f-none s-line" });
-    add(boat, "path", {
-      d: `M${at(-128, 6)}L${at(-104, 14)}L${at(-112, 78)}L${at(-126, 78)}Z`,
-      class: "f-ink",
-    });
-    add(boat, "path", { d: fin, class: "f-ink" });
-    add(boat, "path", {
-      d: `M${at(-158, -30)}C${at(-70, -24)} ${at(80, -26)} ${at(190, -44)}C${at(170, -8)} ${at(110, 30)} ${
-        at(26, 33)
-      }C${at(-60, 34)} ${at(-128, 20)} ${at(-150, 0)}Z`,
-      class: "f-ink",
-    });
-    const known = asBorrower() || loan.box > 0n;
-    if (spread > 0) {
-      add(boat, "path", { d: bulb, class: known ? "f-magenta" : "f-ink", opacity: 1 - view.drop });
-    }
-    if (aground > 0) {
-      add(buried, "path", { d: fin, class: "f-land s-buried" });
-      if (spread > 0) add(buried, "path", { d: bulb, class: (known ? "f-magenta" : "f-land") + " s-buried" });
-    }
-    if (spread > 0 && known) {
-      const label = loan.box > 0n ? "in the box" : "hidden";
-      const inside = bulbHeight >= 24;
-      const text = add(add(svg, "g", { transform: tilt, opacity: 1 - view.drop }), "text", {
-        x: inside ? middle + 2 * scale : middle - tail - 10,
-        y: bulbTop + bulbHeight / 2 + 6,
-        "text-anchor": inside ? "middle" : "end",
-        class: inside ? "on-dark" : "note",
-      });
-      text.append(...words([["strong", money(reserve())], ["", wide ? " " + label : ""]]));
-    }
-
-    // What the drawing says in words.
-    const pad = wide ? 20 : 12;
-    add(
-      svg,
-      "text",
-      { x: left + pad, y: bed + 28, class: "strong" },
-      show(view.weighted, m.weightedOf(loan)),
-    );
-    add(
-      svg,
-      "text",
-      { x: left + pad, y: bed + 49, class: "small" },
-      wide ? "of collateral counted" : "collateral",
-    );
-    line(svg, middle + (spread > 0 ? nose * 0.2 : 15 * scale), keelBottom, right, keelBottom, "s-limit");
-    const under = aground > 0;
-    const debtY = under ? keelBottom + 22 : keelBottom - 9;
-    add(svg, "text", { x: right - pad, y: debtY, "text-anchor": "end" })
-      .append(...words([["strong", show(view.debt, loan.debt)], ["", " of debt"]]));
-
-    const gap = Math.abs(bed - keelBottom);
-    if (gap > 3) {
-      const x = middle + 116 * scale;
-      measure(svg, x, Math.min(bed, keelBottom), x, Math.max(bed, keelBottom), "s-line");
-      const { liquidity, shortfall } = m.account(loan);
-      const amount = show(Math.abs(aground), shortfall > 0n ? shortfall : liquidity);
-      const labelY = gap > 30 ? (bed + keelBottom) / 2 + 6 : Math.max(bed, keelBottom) + (under ? 44 : 22);
-      add(svg, "text", { x: x + 12, y: labelY })
-        .append(...words([["strong", amount], ["", under ? " short" : " of room"]]));
-    }
+    const { liquidity, shortfall } = m.account(loan);
     const breaks = m.breakingFall(loan.debt - (known ? effective() : 0n)) / 100;
-    add(svg, "text", { x: left + pad, y: top + 32, class: "big" }, `Breaks at −${Math.round(breaks)}%`);
-    add(
-      svg,
-      "text",
-      { x: left + pad, y: top + 54, class: "small muted" },
-      loan.debt < m.usd(1000)
+    boat($("boat"), {
+      ...view,
+      known,
+      heading: `Breaks past −${Math.round(breaks)}%`,
+      below: loan.debt < m.usd(1000)
         ? "with less debt"
         : known && keelOf() > 0
         ? loan.box > 0n ? "counting the box" : "counting the reserve"
         : "as far as anyone can see",
-    );
-    graduate(svg, { left, right, top, bottom, width, height, band, y });
+      labels: {
+        weighted: show(view.weighted, m.weightedOf(loan)),
+        debt: show(view.debt, loan.debt),
+        gap: show(Math.abs(view.debt - view.weighted), shortfall > 0n ? shortfall : liquidity),
+        keel: money(reserve()),
+        keelNote: loan.box > 0n ? "in the box" : "set aside",
+      },
+    });
   }
 
   // The part of the debt the reserve can still remove.
   const effective = () => keelOf() === 0 ? 0n : reserve() < loan.debt ? reserve() : loan.debt;
-
-  function words(parts) {
-    return parts.map(([style, text]) => {
-      const node = document.createElementNS("http://www.w3.org/2000/svg", "tspan");
-      if (style) node.setAttribute("class", style);
-      node.textContent = text;
-      return node;
-    });
-  }
-
-  // The border of a chart is its scale: one block is $125 of depth.
-  function graduate(svg, { left, right, top, bottom, width, height, band, y }) {
-    for (let value = 0; value < 1500; value += 250) {
-      for (const x of [2.5, width - band + 2.5]) {
-        add(svg, "rect", {
-          x,
-          y: y(value),
-          width: band - 5,
-          height: Math.min(y(value + 125), bottom) - y(value),
-          class: "f-ink",
-        });
-      }
-      if (value > 0) {
-        line(svg, right - 7, y(value), right, y(value), "s-thin");
-      }
-    }
-    add(svg, "rect", { x: 1, y: 1, width: width - 2, height: height - 2, class: "f-none s-line" });
-    add(svg, "rect", {
-      x: left,
-      y: top,
-      width: right - left,
-      height: bottom - top,
-      class: "f-none s-thin",
-    });
-  }
 
   function showLoan(ms = 0) {
     const { weighted, liquidity, shortfall, health } = m.account(loan);
@@ -291,7 +74,12 @@
 
     const refused = result === "refused";
     const open = loan.debt === m.usd(1000) && loan.borrower === 0n;
-    $("pay").textContent = `Pay ${money(reserve())} into the rescue box`;
+    const market = !asBorrower();
+    $("reserve-field").hidden = market;
+    $("reserve-unknown").hidden = !market;
+    $("pay").textContent = market
+      ? "Let the reserve pay into the rescue box"
+      : `Pay ${money(reserve())} into the rescue box`;
     $("pay").disabled = !open || loan.box > 0n || reserve() === 0n;
     $("checked").disabled = loan.box === 0n || refused;
     $("reserve").disabled = !open || loan.box > 0n;
@@ -317,15 +105,15 @@
     switch (result) {
       case "rescued":
         return shortfall > 0n
-          ? `BNB fell further. The debt is ${money(loan.debt)} and the loan is ${short} short again.`
+          ? `The price fell further. The debt is ${money(loan.debt)} and the loan is ${short} short again.`
           : `Rescued. The debt is ${money(loan.debt)}, with ${
             money(m.account(loan).liquidity)
           } of room. The caller earned nothing.`;
       case "refused": {
         const after = m.account(m.rescue(loan).loan);
-        return `Refused, and nothing moved: the loan would still be ${money(after.shortfall)} short. The ${
+        return `Refused, and nothing changed: the loan would still be ${money(after.shortfall)} short. The ${
           money(loan.box)
-        } stays in the box.`;
+        } stays in the box until the borrower takes it back, or anyone repays the loan with it.`;
       }
       case "reclaimed":
         return `The borrower has the ${money(loan.borrower)} back. ${state}`;
@@ -333,10 +121,12 @@
         return `Repaid anyway. The debt is ${money(loan.debt)}. ${state}`;
     }
     if (loan.box > 0n) {
-      return `${money(loan.box)} landed in the box. Everyone can see it now, and anyone can settle.`;
+      return `${money(loan.box)} landed in the box. Everyone can see it now, and the debt is still the same.`;
     }
     if (shortfall > 0n) return `Aground: ${short} short. Anyone may liquidate this loan now.`;
-    if (health <= 1.1) return `Health ${health.toFixed(2)}. Below 1.10 the watcher orders the payout.`;
+    if (health <= orderAt) {
+      return `Health ${health.toFixed(2)}. At ${orderAt.toFixed(2)} the watcher orders the payout.`;
+    }
     return `Afloat. Health ${health.toFixed(2)}, and a loan can be liquidated below 1.00.`;
   }
 
@@ -423,6 +213,14 @@
   }
   let set, chosen, rescue, replay;
 
+  // Without a measurement the replay assumes a time, and draws it in magenta. With one it takes our slowest rescue.
+  const { pace: paceOf, problems } = globalThis.NightkeelReserve;
+  const pace = paceOf(globalThis.NightkeelRescues.filter((r) => problems(r).length === 0));
+  $("delay").max = Math.max(1800, pace.seconds);
+  $("delay").value = pace.seconds;
+  $("delay-out").textContent = span(pace.seconds);
+  const isMeasured = () => pace.measured && Number($("delay").value) === pace.seconds;
+
   function choose(index) {
     chosen = set.list[index];
     rescue = m.rescueOf(chosen, lows, m.usd(200));
@@ -430,20 +228,22 @@
     const around = Math.max(75, Math.min(1800, Math.round(chosen.lead * 0.32)));
     const from = Math.max(0, chosen.triggered - around);
     const to = Math.min(lows.length - 1, chosen.liquidated + around);
-    const landed = chosen.triggered + delay;
-    replay = { from, to, now: to, landed, intime: landed < chosen.liquidated, delay };
+    // The debt falls at the end of this time. A fall in the very second of the threshold comes too late.
+    const lower = chosen.triggered + delay;
+    replay = { from, to, now: to, lower, intime: lower < chosen.liquidated, delay };
     $("loan").value = index;
     $("loan-out").textContent = quote(chosen.price);
-    $("time").value = 1000;
+    $("time-slider").value = 1000;
+    $("time").classList.toggle("real-pace", isMeasured());
     stop();
     showReplay();
     drawAll();
   }
 
-  // Health of the loan with and without the payout at one second of the replay.
+  // Health of the loan with and without the rescue at one second of the replay.
   function healthAt(second) {
     const alone = lows[second] / 100 / chosen.price;
-    const paid = second >= replay.landed && replay.intime;
+    const paid = second >= replay.lower && replay.intime;
     return { alone, helped: paid ? alone * 1000 / dollars(rescue.remaining) : alone, paid };
   }
 
@@ -463,7 +263,7 @@
     pay.style.flexBasis = rest.style.flexBasis = 0;
     // The longest label that fits its part of the bar.
     const first = replay.intime ? replay.delay : chosen.lead;
-    for (const label of [replay.intime ? " payout" : " of warning", "", null]) {
+    for (const label of [replay.intime ? " rescue" : " of warning", "", null]) {
       pay.textContent = label === null ? "" : span(first) + label;
       if (pay.scrollWidth <= pay.clientWidth) break;
     }
@@ -471,16 +271,20 @@
     $("timebar").classList.toggle("late", !replay.intime);
     $("timebar").setAttribute(
       "aria-label",
-      `${span(chosen.lead)} of warning, ${span(replay.delay)} for the payout, ${rest.textContent}`,
+      `${span(chosen.lead)} of warning, ${span(replay.delay)} for the rescue, ${rest.textContent}`,
     );
     $("replay-text").textContent = `A loan that can be liquidated below ${quote(chosen.price)} had ${
       span(chosen.lead)
     } of warning`;
     $("verdict").textContent = replay.intime
-      ? `${money(rescue.payout)} lands ${span(left)} before the loan could be liquidated. Its new limit is ${
+      ? `${money(rescue.payout)} of the debt is gone ${
+        span(left)
+      } before the loan could be liquidated. Its new limit is ${
         quote(rescue.newPrice)
       }. BNB never went below ${quote(records.at(-1)[1])}.`
-      : `The payout lands ${span(-left)} too late. This loan could already be liquidated.`;
+      : left === 0
+      ? "The debt falls in the same second as the price. That is too late."
+      : `The debt falls ${span(-left)} too late. This loan could already be liquidated.`;
     drawReplay();
   }
 
@@ -504,7 +308,8 @@
     const svg = $("replay");
     const { width, height } = blank(svg);
     if (width === 0) return;
-    const { from, to, now, landed, intime } = replay;
+    const { from, to, now, lower, intime } = replay;
+    const [stroke, note] = isMeasured() ? ["s-line", "small strong"] : ["s-magenta", "note small"];
     const wide = width >= 620;
     const [left, right, top, bottom] = [wide ? 58 : 46, width - 13, 40, height - 38];
     const trigger = chosen.price * Number($("trigger").value);
@@ -521,8 +326,8 @@
     replay.x = { left, right };
 
     add(svg, "rect", { x: left, y: top, width: right - left, height: bottom - top, class: "f-sea" });
-    const drops = intime && now >= landed;
-    const step = drops ? x(landed) : right;
+    const drops = intime && now >= lower;
+    const step = drops ? x(lower) : right;
     add(svg, "rect", {
       x: left,
       y: y(trigger),
@@ -538,13 +343,13 @@
     add(svg, "path", { d: `${ground}L${right} ${bottom}L${left} ${bottom}Z`, class: "f-land" });
     add(svg, "path", { d: ground, class: "f-none s-coast" });
     if (drops) line(svg, step, y(chosen.price), right, y(chosen.price), "s-limit");
-    line(svg, left, y(trigger), right, y(trigger), "s-magenta");
+    line(svg, left, y(trigger), right, y(trigger), "s-thin");
 
     add(
       svg,
       "text",
-      { x: right - 8, y: y(trigger) - 8, "text-anchor": "end", class: "note small halo" },
-      wide ? `Payout ordered at ${quote(trigger)}` : quote(trigger),
+      { x: right - 8, y: y(trigger) - 8, "text-anchor": "end", class: "strong small halo" },
+      wide ? `Ordered at ${quote(trigger)}` : quote(trigger),
     );
     add(
       svg,
@@ -562,32 +367,36 @@
       );
     }
 
-    // Time from order to landing to the unassisted threshold.
+    // Time from the order to the lower debt, and on to the threshold of the loan without help.
     const row = 22;
-    const marks = [[chosen.triggered, "s-magenta"]];
-    if (now >= landed) marks.push([landed, "s-magenta"]);
+    const marks = [[chosen.triggered, stroke]];
+    if (now >= lower) marks.push([lower, stroke]);
     if (now >= chosen.liquidated) marks.push([chosen.liquidated, "s-thin"]);
     for (const [second, style] of marks) {
       if (second <= now) line(svg, x(second), row, x(second), y(lows[Math.min(second, to)] / 100), style);
     }
     if (now > chosen.triggered) {
-      const end = Math.min(now, landed);
-      measure(svg, x(chosen.triggered), row, x(end), row, "s-magenta");
-      const inside = x(landed) - x(chosen.triggered) > 96;
-      add(svg, "text", {
-        x: inside ? (x(chosen.triggered) + x(landed)) / 2 : x(chosen.triggered) - 9,
+      const end = Math.min(now, lower);
+      measure(svg, x(chosen.triggered), row, x(end), row, stroke);
+      const inside = x(end) - x(chosen.triggered) > 96;
+      const label = add(svg, "text", {
+        x: inside ? (x(chosen.triggered) + x(end)) / 2 : x(chosen.triggered) - 9,
         y: inside ? row - 8 : row + 5,
         "text-anchor": inside ? "middle" : "end",
-        class: "note small",
-      }, span(replay.delay) + " payout");
+        class: note,
+      }, span(replay.delay) + " rescue");
+      // On a phone the time alone has to do.
+      if (!inside && x(chosen.triggered) - 9 < label.getComputedTextLength()) {
+        label.textContent = span(replay.delay);
+      }
     }
-    if (intime && now > landed) {
+    if (intime && now > lower) {
       const end = Math.min(now, chosen.liquidated);
-      measure(svg, x(landed), row, x(end), row, "s-line");
+      measure(svg, x(lower), row, x(end), row, "s-line");
       if (now >= chosen.liquidated) {
-        const inside = x(chosen.liquidated) - x(landed) > 84;
+        const inside = x(chosen.liquidated) - x(lower) > 84;
         add(svg, "text", {
-          x: inside ? (x(landed) + x(chosen.liquidated)) / 2 : x(chosen.liquidated) + 9,
+          x: inside ? (x(lower) + x(chosen.liquidated)) / 2 : x(chosen.liquidated) + 9,
           y: inside ? row - 8 : row + 5,
           "text-anchor": inside ? "middle" : "start",
           class: "small strong",
@@ -640,7 +449,7 @@
   }
 
   function stop() {
-    cancelAnimationFrame(running.replay);
+    halt("replay");
     $("play").textContent = "Replay";
     replay.playing = false;
   }
@@ -657,7 +466,7 @@
     $("play").textContent = "Pause";
     animate("replay", 14_000 * (to - begin) / (to - from), (t) => {
       replay.now = begin + (to - begin) * t;
-      $("time").value = Math.round((replay.now - from) / (to - from) * 1000);
+      $("time-slider").value = Math.round((replay.now - from) / (to - from) * 1000);
       showReplay();
     }, stop);
   }
@@ -670,10 +479,10 @@
     const svg = $("all");
     const { width, height } = blank(svg);
     const delay = Number($("delay").value);
-    const late = set.late(delay + 1);
+    const late = set.missed(delay);
     $("all-text").textContent = late === 0
-      ? `None of the ${set.cases} loans would have been paid too late`
-      : `${late} of ${set.cases} loans would have been paid too late`;
+      ? `None of the ${set.cases} loans would have been repaid too late`
+      : `${late} of ${set.cases} loans would have been repaid too late`;
     if (width === 0) return;
     const wide = width >= 620;
     const [left, right, top, bottom] = [wide ? 58 : 50, width - 13, 12, height - 38];
@@ -697,15 +506,20 @@
       y: y(delay),
       width: right - left,
       height: bottom - y(delay),
-      class: "f-wash",
+      class: isMeasured() ? "f-shade" : "f-wash",
     });
-    line(svg, left, y(delay), right, y(delay), "s-magenta");
+    line(svg, left, y(delay), right, y(delay), isMeasured() ? "s-line" : "s-magenta");
     add(svg, "path", { d: curve, class: "f-none s-line" });
     add(
       svg,
       "text",
-      { x: right - 8, y: y(delay) + 19, "text-anchor": "end", class: "note small" },
-      wide ? `Too late below this line: the payout takes ${span(delay)}` : `Too late below ${span(delay)}`,
+      {
+        x: right - 8,
+        y: y(delay) + 19,
+        "text-anchor": "end",
+        class: isMeasured() ? "small strong" : "note small",
+      },
+      wide ? `Too late below this line: the rescue takes ${span(delay)}` : `Too late below ${span(delay)}`,
     );
 
     const [cx, cy] = [x(chosen.price), y(chosen.lead)];
@@ -714,12 +528,16 @@
     const above = cy > top + 44;
     const flip = cx > (left + right) / 2;
     if (above) line(svg, cx, top + 6, cx, cy - 8, "s-thin");
-    add(svg, "text", {
+    const warning = add(svg, "text", {
       x: cx + (flip ? -9 : 9),
       y: above ? top + 20 : cy + 28,
       "text-anchor": flip ? "end" : "start",
       class: "strong halo",
     }, `${span(chosen.lead)} of warning`);
+    if (flip && cx - 9 - warning.getComputedTextLength() < left + 4) {
+      warning.setAttribute("text-anchor", "start");
+      warning.setAttribute("x", left + 6);
+    }
 
     for (let p = Math.ceil(first / 10) * 10; p < last; p += 10) {
       if (x(p) < left + 20 || x(p) > right - 20) continue;
@@ -738,7 +556,7 @@
       const s = setOf(value);
       const row = document.createElement("tr");
       if (value === $("trigger").value) row.setAttribute("aria-current", "true");
-      const late = s.late(delay + 1);
+      const late = s.missed(delay);
       const cells = [
         Number(value).toFixed(2),
         s.cases,
@@ -765,18 +583,26 @@
     fillTable();
   }
 
+  $("trigger").value = String(orderAt);
   $("trigger").addEventListener("change", chooseTrigger);
-  $("delay").addEventListener("input", () => {
+  function setDelay() {
     $("delay-out").textContent = span(Number($("delay").value));
     choose(Number($("loan").value));
     fillTable();
-  });
+  }
+  $("delay").addEventListener("input", setDelay);
+  for (const button of document.querySelectorAll("[data-delay]")) {
+    button.addEventListener("click", () => {
+      $("delay").value = button.dataset.delay;
+      setDelay();
+    });
+  }
   $("loan").addEventListener("input", () => choose(Number($("loan").value)));
   $("worst").addEventListener("click", () => choose(set.list.findIndex((c) => c.lead === set.shortest)));
   $("play").addEventListener("click", play);
-  $("time").addEventListener("input", () => {
+  $("time-slider").addEventListener("input", () => {
     stop();
-    replay.now = replay.from + (replay.to - replay.from) * Number($("time").value) / 1000;
+    replay.now = replay.from + (replay.to - replay.from) * Number($("time-slider").value) / 1000;
     showReplay();
   });
 
@@ -840,14 +666,6 @@
   });
   for (const id of ["replay", "all"]) {
     $(id).addEventListener("pointerleave", () => $(id + "-tip").hidden = true);
-  }
-
-  // On GitHub Pages the address names the repository. Anywhere else there is nothing to link to.
-  const [owner, host] = [location.hostname.split(".")[0], location.hostname.endsWith(".github.io")];
-  const repository = location.pathname.split("/")[1];
-  if (host && repository) {
-    $("source").href = `https://github.com/${owner}/${repository}`;
-    $("source").hidden = false;
   }
 
   chooseTrigger();

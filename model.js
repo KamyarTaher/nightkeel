@@ -1,8 +1,17 @@
 // The arithmetic behind the page. No DOM, no network, no wallet.
-// web/test/model.test.js checks it against the watcher's fixtures and the figures the Foundry tests assert.
+// web/test/model.test.mjs checks it against the watcher's fixtures and the figures the Foundry tests assert.
 (() => {
   const WAD = 10n ** 18n;
+  const rule = globalThis.NightkeelRule; // from the watcher, see rule.js
+  if (!rule) throw Error("rule.js has to be loaded before model.js");
   const usd = (n) => BigInt(n) * WAD;
+
+  // To the cent, and without cents when there are none.
+  function money(wei) {
+    const cents = (wei * 100n + WAD / 2n) / WAD;
+    const whole = (cents / 100n).toString().replace(/\B(?=(\d{3})+$)/g, ",");
+    return "$" + whole + (cents % 100n === 0n ? "" : "." + (cents % 100n).toString().padStart(2, "0"));
+  }
 
   // --- Recorded prices ---
 
@@ -66,6 +75,8 @@
       median: at(0.5),
       worst: cases.find((c) => c.lead === leads[0]),
       late: (seconds) => leads.filter((lead) => lead < seconds).length,
+      // A debt that falls in the very second of the threshold falls too late.
+      missed: (seconds) => leads.filter((lead) => lead <= seconds).length,
     };
   }
 
@@ -76,10 +87,11 @@
     return usd(1000) * BigInt(Math.round(price * 1e8)) / BigInt(Math.round(liquidationPrice * 1e8));
   }
 
-  // Repay down to health 1.25 after another 5.6% fall, and never more than the reserve less 1% headroom.
+  // Repay down to the target health after another 5.6% fall, and never more than the reserve less 1% headroom. The same
+  // arithmetic as sizeRescue() in watcher/health.ts.
   function sizeRescue(weighted, debt, reserve) {
     const available = reserve * 100n / 101n;
-    const targetDebt = weighted * 9440n / 12500n;
+    const targetDebt = weighted * 9440n / BigInt(rule.target * 100);
     if (targetDebt >= debt) return 0n;
     return available < debt - targetDebt ? available : debt - targetDebt;
   }
@@ -142,9 +154,36 @@
     return { loan: { ...loan, box: 0n, borrower: loan.borrower + loan.box }, returned: loan.box };
   }
 
+  // The same loan under a slow fall, with a reserve of this size. Each time health touches the watcher's threshold it pays
+  // by its rule, and the payment is in the debt before the price falls on. A payment below 1% of the debt is not made.
+  // Without a last `fallBps` the fall goes on until the reserve is used up. web/test/model.test.mjs runs the watcher on it.
+  function follow(reserve, fallBps = 10_000) {
+    let { debt } = openLoan();
+    let left = reserve;
+    const end = weightedOf({ fallBps });
+    const payments = [];
+    for (;;) {
+      const weighted = debt * BigInt(rule.pay) / 100n;
+      if (weighted < end || left * 100n / 101n * 100n < debt) break;
+      const due = sizeRescue(weighted, debt, usd(1_000_000)); // what the rule asks for, whatever is there
+      const amount = sizeRescue(weighted, debt, left);
+      debt -= amount;
+      left -= amount;
+      payments.push({ weighted, due, amount, debt, left });
+    }
+    return { reserve, payments, debt, left, ...account({ ...openLoan(), debt, fallBps }) };
+  }
+  // How far the price has fallen, in basis points, when the counted collateral is worth this much.
+  const fallOf = (weighted) => Number(usd(1250) - weighted) * 10_000 / Number(usd(1250));
+
+  // What the pages show: one loan on the first screen, and two reserves that make the same first payment and part later.
+  const STORY = { reserve: usd(200), fall: 3000 };
+  const PAIR = { reserves: [usd(200), usd(400)], fall: 3800 };
+
   globalThis.NightkeelModel = Object.freeze({
     WAD,
     usd,
+    money,
     decodeLows,
     recordLows,
     warnings,
@@ -159,5 +198,9 @@
     rescue,
     rescueChecked,
     reclaim,
+    follow,
+    fallOf,
+    STORY,
+    PAIR,
   });
 })();

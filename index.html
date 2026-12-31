@@ -1,223 +1,420 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-live="yes">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
-<title>Nightkeel: a reserve the market cannot see, for Venus loans</title>
-<meta name="description" content="Replay the BNB crash of 4 December 2026 and see when a hidden reserve repays a Venus loan in time, and when it falls short. A simulation: no wallet, no transactions.">
+<title>Nightkeel: a confidential reserve for Venus loans</title>
+<meta name="description" content="Nightkeel watches a loan on Venus and orders a repayment from a confidential NEAR Intents balance when the loan nears its limit. A prototype. This page needs no wallet and sends nothing.">
 <meta name="color-scheme" content="light">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="styles.css">
 <script src="prices.js" defer></script>
+<script src="rule.js" defer></script>
 <script src="model.js" defer></script>
+<script src="draw.js" defer></script>
+<script src="evidence/december.js" defer></script>
+<script src="evidence/rescues.js" defer></script>
+<script src="reserve.js" defer></script>
+<script src="site.js" defer></script>
+<script src="page.js" defer></script>
+<script src="decide.js" defer></script>
 <script src="app.js" defer></script>
 </head>
 <body>
-<aside class="disclosure" aria-label="What is simulated"><strong>Simulated NEAR Intents &amp; ZEC wallet · Modeled Venus loan / Read-only BSC fork verified</strong></aside>
+<aside class="disclosure" aria-label="What is real on this page" data-text="banner">One live repayment on BNB Chain, on a loan of our own. The loans in the drawings are models.</aside>
 
 <header class="masthead">
-  <a class="brand" href="#rescue">
+  <a class="brand" href="#start">
     <svg viewBox="0 0 32 32" aria-hidden="true"><path class="mark-hull" d="M15.200 1.800v7L7.600 9.100c3.500-1.700 6.200-4.200 7.600-7.300zM16.800 3c1.900 2.700 4.500 4.700 7.600 5.500l-7.600.3zM2.500 10.400c9 1.200 18.500 1 27-1.400-1.500 4.300-6 7-11.500 7.300v6.200h-3.200v-6.200C8.500 16.100 4 14 2.500 10.400z"/><path class="mark-keel" d="M5 26.300c3-2.900 6.800-3.800 11.600-3.800 4.800 0 8 1.300 8 3.700s-3.200 3.700-8 3.700c-4.800 0-8.600-.8-11.600-3.600z"/></svg>
     Nightkeel
   </a>
-  <nav aria-label="Sections">
-    <a href="#rescue">Rescue a loan</a>
-    <a href="#crash">Replay the crash</a>
-    <a href="#real">What is real</a>
-    <a href="#checks">Run the checks</a>
-    <a id="source" hidden>Source code</a>
+  <nav aria-label="Main">
+    <a class="within" href="#losses">Losses</a>
+    <a class="within" href="#how">How it works</a>
+    <a class="within" href="#find">Can you tell?</a>
+    <a class="within" href="#time">Time</a>
+    <a class="within" data-repo="" hidden>Source code</a>
+    <a class="judges" href="judges.html">For judges</a>
   </nav>
 </header>
 
 <main>
-<section id="rescue" class="rescue" aria-labelledby="rescue-title">
-  <div class="rescue-intro">
-    <h1 id="rescue-title">The market sees your loan. It does not see your reserve.</h1>
-    <p>Nightkeel is a prototype for people who borrow on Venus. It sets ZEC aside out of sight, and repays part of the loan before anyone can liquidate it.</p>
+<section id="start" class="start" aria-labelledby="start-title">
+  <h1 id="start-title">The market sees your loan. It need not see your reserve.</h1>
+  <div class="start-intro">
+    <p data-text="start-loss">On 4 and 5 December 2026, <strong>114 borrowers</strong> on Venus, a lending market on BNB Chain, lost 1,000 USD or more each in liquidations. 90 of these accounts had no recorded repayment or top-up in the six hours before.</p>
+    <p data-text="start-answer">Nightkeel watches a loan while its owner is away. When the loan nears its limit, it orders a repayment from a confidential NEAR Intents balance. The repayment is public. The balance that is left is not.</p>
   </div>
 
-  <figure class="rescue-figure">
-    <svg id="boat" role="img" aria-labelledby="boat-text"></svg>
-    <figcaption id="boat-text">The boat is as deep as the debt. The water is as deep as the collateral, counted at the 80% Venus allows. When BNB falls, the water gets shallow.</figcaption>
-  </figure>
-
-  <form id="simulator" class="rescue-controls" aria-label="Rescue simulator">
-    <fieldset class="switch">
-      <legend>Look at this loan as</legend>
-      <label><input type="radio" name="view" value="market"><span>the market</span></label>
-      <label><input type="radio" name="view" value="borrower" checked><span>the borrower</span></label>
-    </fieldset>
-
-    <div class="field">
-      <label for="fall">BNB falls by</label>
-      <output id="fall-out" for="fall">0%</output>
-      <input id="fall" type="range" min="0" max="60" step="1" value="0">
-      <p class="presets">
-        <button type="button" data-fall="30">30%: the reserve is enough</button>
-        <button type="button" data-fall="50">50%: it is not</button>
-      </p>
-    </div>
-
-    <div class="field reserve">
-      <label for="reserve">Reserve set aside</label>
-      <output id="reserve-out" for="reserve">$200</output>
-      <input id="reserve" type="range" min="0" max="400" step="10" value="200">
-    </div>
-
-    <ol class="steps">
-      <li><button type="button" id="pay" class="simulated">Pay $200 into the rescue box</button></li>
-      <li><button type="button" id="checked">Call rescueChecked</button></li>
-      <li id="refused" hidden>
-        <button type="button" id="reclaim">Borrower takes it back</button>
-        <button type="button" id="best-effort">Repay anyway</button>
-      </li>
-    </ol>
-
-    <p id="outcome" class="outcome" role="status"></p>
-
-    <dl class="ledger">
-      <div><dt>Debt</dt><dd id="l-debt"></dd></div>
-      <div><dt>Collateral counted</dt><dd id="l-weighted"></dd></div>
-      <div><dt id="l-room-name">Room</dt><dd id="l-room"></dd></div>
-      <div><dt>In the rescue box</dt><dd id="l-box"></dd></div>
-      <div><dt>Back with the borrower</dt><dd id="l-borrower"></dd></div>
-      <div><dt>Paid to the caller</dt><dd>$0</dd></div>
+  <section class="proof" aria-labelledby="proof-title">
+    <h2 id="proof-title">Live proof</h2>
+    <p data-text="proof-text"><strong>On 31 December 2026, Nightkeel repaid part of a real loan of ours on Venus, from a confidential NEAR Intents balance.</strong></p>
+    <p class="note" data-text="proof-note">Healthy loan. We raised the trigger for this drill.</p>
+    <dl>
+      <div><dt>Debt repaid</dt><dd data-text="proof-repaid">3.0695 USDT</dd></div>
+      <div><dt>Health of the loan</dt><dd data-text="proof-health">1.83 → 2.64</dd></div>
+      <div><dt>Time from the order</dt><dd data-text="proof-time">31 s</dd></div>
+      <div><dt>Transactions</dt><dd data-text="proof-links"><a href="https://bscscan.com/tx/0xc6345f586411e1596538a955e897544ecec76b3f649c3dff2cb46929e4f829b9">Payout</a> <a href="https://bscscan.com/tx/0xc0e9a2ba871f567adccc3ab55969f25541345863d5c48f256ca473f3f3d7dd78">Repayment</a></dd></div>
     </dl>
-    <p class="quiet">Nothing is signed or sent. <button type="button" id="reset" class="link">Start over</button></p>
-  </form>
+    <p data-text="proof-state">Venus, BNB Chain and NEAR's signed log agree.</p>
+    <p class="proof-check" data-text="proof-check"><a href="judges.html#check">Check it in your browser</a></p>
+  </section>
+
+  <p class="actions">
+    <a class="button next" href="#find">Can you tell what is left?</a>
+    <a class="button" href="judges.html">Check every claim</a>
+  </p>
+
+  <figure class="start-figure">
+    <svg id="story" role="img" aria-labelledby="story-text"></svg>
+    <div class="beats" role="group" aria-label="Three moments of one loan">
+      <button type="button" data-beat="0" aria-pressed="true">Today</button>
+      <button type="button" data-beat="1" aria-pressed="false" data-text="beat-1">Price −8%</button>
+      <button type="button" data-beat="2" aria-pressed="false" data-text="beat-2">Price −30%</button>
+    </div>
+    <p id="story-text" class="outcome" role="status" data-text="story-first">A $1,000 loan against bitcoin or BNB. If the price falls more than 20%, it runs aground and can be liquidated. Anyone can work that out.</p>
+    <figcaption>A model. The boat is as deep as the debt. The water is as deep as the collateral, counted at the 80% Venus allows. The magenta part of the keel is the reserve.</figcaption>
+  </figure>
+</section>
+
+<section id="losses" class="losses" aria-labelledby="losses-title">
+  <h2 id="losses-title" data-text="losses-title">114 borrowers lost 1.29 million USD in 30 hours</h2>
+  <p class="lead" data-text="losses-lead">That is the collateral that was taken from them, less the debt that was repaid for it. <strong>In our model of these loans, a reserve of 20% of the debt covers the largest shortfall of all 99 that we could model. Only 46 of them owed USDT and nothing else,</strong> and only such a loan can be handled by Nightkeel today.</p>
+  <svg class="symbols" aria-hidden="true"><defs><path id="loan" d="M-3.9 0C-3.7-1.4-2-1.9 0-1.9 1.8-1.9 3.2-1.1 4.1 0 3.2 1.1 1.8 1.9 0 1.9-2 1.9-3.7 1.4-3.9 0Z"/></defs></svg>
+  <div class="two">
+    <figure class="fleet">
+      <figcaption id="fleet-title" class="figure-title" data-text="losses-chart">99 real loans in our model, by the reserve they needed</figcaption>
+      <p class="quiet">What the model assumes: positions stay as they were at noon on 4 December, interest is not counted, a missing price is carried forward, and the money arrives in full and in time.</p>
+      <div class="field share" hidden>
+        <label for="share">Reserve, in percent of the debt</label>
+        <output id="share-out" for="share">10%</output>
+      </div>
+      <svg id="fleet" viewBox="0 0 200 55.8" role="img" aria-labelledby="fleet-title share-text" data-block="fleet"><rect class="f-land" width="200" height="55.8"/><rect id="flood" class="f-sea" width="100" height="55.8"/><line class="s-grid" x1="50" x2="50" y1="0" y2="55.8"/><line class="s-grid" x1="100" x2="100" y1="0" y2="55.8"/><line class="s-grid" x1="150" x2="150" y1="0" y2="55.8"/><line id="shore" class="s-coast" x1="100" x2="100" y1="0" y2="55.8"/><g data-up-to="5" class="afloat"><use href="#loan" class="solid" x="5" y="50.3"/><use href="#loan" class="solid" x="15" y="50.3"/><use href="#loan" class="solid" x="25" y="50.3"/><use href="#loan" class="solid" x="35" y="50.3"/><use href="#loan" x="45" y="50.3"/><use href="#loan" x="5" y="42.9"/><use href="#loan" x="15" y="42.9"/><use href="#loan" x="25" y="42.9"/><use href="#loan" x="35" y="42.9"/><use href="#loan" x="45" y="42.9"/></g><g data-up-to="10" class="afloat"><use href="#loan" class="solid" x="55" y="50.3"/><use href="#loan" class="solid" x="65" y="50.3"/><use href="#loan" class="solid" x="75" y="50.3"/><use href="#loan" class="solid" x="85" y="50.3"/><use href="#loan" class="solid" x="95" y="50.3"/><use href="#loan" class="solid" x="55" y="42.9"/><use href="#loan" class="solid" x="65" y="42.9"/><use href="#loan" class="solid" x="75" y="42.9"/><use href="#loan" class="solid" x="85" y="42.9"/><use href="#loan" class="solid" x="95" y="42.9"/><use href="#loan" class="solid" x="55" y="35.5"/><use href="#loan" class="solid" x="65" y="35.5"/><use href="#loan" x="75" y="35.5"/><use href="#loan" x="85" y="35.5"/><use href="#loan" x="95" y="35.5"/><use href="#loan" x="55" y="28.1"/><use href="#loan" x="65" y="28.1"/><use href="#loan" x="75" y="28.1"/><use href="#loan" x="85" y="28.1"/><use href="#loan" x="95" y="28.1"/><use href="#loan" x="55" y="20.7"/><use href="#loan" x="65" y="20.7"/><use href="#loan" x="75" y="20.7"/><use href="#loan" x="85" y="20.7"/><use href="#loan" x="95" y="20.7"/><use href="#loan" x="55" y="13.3"/><use href="#loan" x="65" y="13.3"/><use href="#loan" x="75" y="13.3"/><use href="#loan" x="85" y="13.3"/></g><g data-up-to="15"><use href="#loan" class="solid" x="105" y="50.3"/><use href="#loan" class="solid" x="115" y="50.3"/><use href="#loan" class="solid" x="125" y="50.3"/><use href="#loan" class="solid" x="135" y="50.3"/><use href="#loan" class="solid" x="145" y="50.3"/><use href="#loan" class="solid" x="105" y="42.9"/><use href="#loan" class="solid" x="115" y="42.9"/><use href="#loan" class="solid" x="125" y="42.9"/><use href="#loan" class="solid" x="135" y="42.9"/><use href="#loan" class="solid" x="145" y="42.9"/><use href="#loan" class="solid" x="105" y="35.5"/><use href="#loan" class="solid" x="115" y="35.5"/><use href="#loan" class="solid" x="125" y="35.5"/><use href="#loan" class="solid" x="135" y="35.5"/><use href="#loan" x="145" y="35.5"/><use href="#loan" x="105" y="28.1"/><use href="#loan" x="115" y="28.1"/><use href="#loan" x="125" y="28.1"/><use href="#loan" x="135" y="28.1"/><use href="#loan" x="145" y="28.1"/><use href="#loan" x="105" y="20.7"/><use href="#loan" x="115" y="20.7"/><use href="#loan" x="125" y="20.7"/><use href="#loan" x="135" y="20.7"/><use href="#loan" x="145" y="20.7"/><use href="#loan" x="105" y="13.3"/><use href="#loan" x="115" y="13.3"/><use href="#loan" x="125" y="13.3"/><use href="#loan" x="135" y="13.3"/><use href="#loan" x="145" y="13.3"/><use href="#loan" x="105" y="5.9"/><use href="#loan" x="115" y="5.9"/><use href="#loan" x="125" y="5.9"/><use href="#loan" x="135" y="5.9"/></g><g data-up-to="20"><use href="#loan" class="solid" x="155" y="50.3"/><use href="#loan" class="solid" x="165" y="50.3"/><use href="#loan" class="solid" x="175" y="50.3"/><use href="#loan" class="solid" x="185" y="50.3"/><use href="#loan" class="solid" x="195" y="50.3"/><use href="#loan" class="solid" x="155" y="42.9"/><use href="#loan" class="solid" x="165" y="42.9"/><use href="#loan" class="solid" x="175" y="42.9"/><use href="#loan" class="solid" x="185" y="42.9"/><use href="#loan" class="solid" x="195" y="42.9"/><use href="#loan" class="solid" x="155" y="35.5"/><use href="#loan" class="solid" x="165" y="35.5"/><use href="#loan" class="solid" x="175" y="35.5"/><use href="#loan" class="solid" x="185" y="35.5"/><use href="#loan" class="solid" x="195" y="35.5"/><use href="#loan" class="solid" x="155" y="28.1"/><use href="#loan" x="165" y="28.1"/><use href="#loan" x="175" y="28.1"/><use href="#loan" x="185" y="28.1"/><use href="#loan" x="195" y="28.1"/><use href="#loan" x="155" y="20.7"/><use href="#loan" x="165" y="20.7"/><use href="#loan" x="175" y="20.7"/><use href="#loan" x="185" y="20.7"/><use href="#loan" x="195" y="20.7"/><use href="#loan" x="155" y="13.3"/></g></svg>
+      <input id="share" class="share" type="range" min="0" max="20" step="5" value="10" hidden>
+      <table class="marks" aria-label="Shortfalls covered, by reserve">
+        <thead><tr><th scope="col">5%</th><th scope="col">10%</th><th scope="col">15%</th><th scope="col">20%</th></tr></thead>
+        <tbody>
+          <tr><th scope="rowgroup" colspan="4" data-text="marks-all">Covered, of all 99 loans</th></tr>
+          <tr><td data-text="all-5">10</td><td data-text="all-10">39</td><td data-text="all-15">73</td><td data-text="all-20">99</td></tr>
+          <tr><th scope="rowgroup" colspan="4" data-text="marks-usdt">Covered, of the 46 that owe USDT only</th></tr>
+          <tr><td data-text="usdt-5">4</td><td data-text="usdt-10">16</td><td data-text="usdt-15">30</td><td data-text="usdt-20">46</td></tr>
+        </tbody>
+      </table>
+      <p id="share-text" class="outcome" role="status" data-text="share-text">A reserve of 10% of the debt covers the largest shortfall of 39 of the 99 loans, and of 16 of the 46 that owe USDT only.</p>
+      <p class="quiet keys"><span><svg class="key" viewBox="-5 -3 10 6" aria-hidden="true"><use href="#loan" class="solid"/></svg> owes USDT only</span> <span><svg class="key" viewBox="-5 -3 10 6" aria-hidden="true"><use href="#loan"/></svg> owes something else too</span> <span>On the water: covered. On the sand: not covered.</span></p>
+    </figure>
+    <div>
+      <h3>The limits of this model</h3>
+      <p data-text="losses-left">It shows what a reserve could have covered. It does not show that anybody would have been saved. 15 of the 114 loans are left out: there the model is more than 3% off at the first liquidation.</p>
+      <h3>First, somebody has to be there</h3>
+      <p data-text="losses-awake">In the six hours before their first liquidation, 90 of the 114 accounts had no recorded repayment or top-up. During the 30 hours, 139 accounts had 10,000 USD or more repaid before any liquidation, and five of these still lost 100 USD or more. That does not show who acted, or why.</p>
+      <h3>Hiding what is left comes second</h3>
+      <p data-text="losses-hide">This is our judgment and not research: it matters to teams and large borrowers, and changes little for a small loan. NEAR writes that <a href="https://www.near.org/blog/announcing-general-availability-of-confidential-intents">“large positions get copied or targeted for liquidation”</a>. We have no evidence of that on Venus.</p>
+    </div>
+  </div>
+  <div class="two who">
+    <div>
+      <h3>Who it is for</h3>
+      <p>A Venus borrower who needs the cash available later, and wants to keep the remaining balance private. We aim at loans of 10,000 USD or more against bitcoin or BNB. Nobody uses Nightkeel yet.</p>
+    </div>
+    <div>
+      <h3>What it can do today</h3>
+      <ul class="plain">
+        <li data-text="limit-debts">The loan may owe USDT and nothing else. 46 of the 99 loans in the chart did. They lost 0.60 million USD together.</li>
+        <li data-text="limit-cap">It orders as many payments as its owner has allowed: one in the first live run. NEAR let at most 5.10 USDT a day through. A loan of 10,000 USD would need about 1,315 USDT at the first payment.</li>
+        <li>You run it yourself. It alerts nobody when it stops, and an order that fails waits for a person.</li>
+        <li>While it is armed, the reserve can pay this loan and nothing else. Taking it back takes several signed steps.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="scroll" tabindex="0" role="region" aria-label="Four ways to protect a loan">
+  <table>
+    <thead><tr><td></td><th scope="col">While you are away</th><th scope="col">What everyone sees</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Repay part of it now</th><td data-label="While you are away:">That part is done. If you can spare the cash, do this. Waiting costs interest: 2,000 USD kept for seven days at 10% a year, as an example, cost 3.84 USD</td><td data-label="Everyone sees:">A smaller loan</td></tr>
+      <tr><th scope="row">Watch it yourself</th><td data-label="While you are away:">It works only if you see the warning in time, with the money at hand</td><td data-label="Everyone sees:">The payment, and the wallet it comes from</td></tr>
+      <tr><th scope="row">A program with a public wallet</th><td data-label="While you are away:">It can repay, and you have to trust fewer parties than with ours</td><td data-label="Everyone sees:">Each payment, and the balance of that wallet</td></tr>
+      <tr><th scope="row">Nightkeel</th><td data-label="While you are away:" data-text="way-nightkeel">Only in our own drill so far, on a healthy loan. It depends on a NEAR service that is still experimental, and on a machine of yours that stays on</td><td data-label="Everyone sees:">Each payment. Not the balance, unless <a href="#trail-title">the trail</a> gives it away</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="quiet" data-text="count-check">Three commands build these figures again from public sources, without a key: <code>node web/recount.mjs</code> the losses and the gap below, <code>node web/model-loans.mjs</code> the model, and <code>node web/activity.mjs</code> the 90 accounts without a repayment or top-up. The 139 with a repayment are our own count from Venus's event logs. <a href="evidence/december-2026.txt">Where every figure comes from</a></p>
 </section>
 
 <section id="how" class="how" aria-labelledby="how-title">
   <h2 id="how-title">How a rescue works</h2>
   <ol>
-    <li><h3>Set aside</h3><p>Shielded ZEC goes into a confidential NEAR Intents balance.</p><p class="tag simulated">Simulated</p></li>
-    <li><h3>Prepare</h3><p>At health 1.20 the watcher swaps ZEC for USDT inside that balance.</p><p class="tag simulated">Simulated</p></li>
-    <li><h3>Pay</h3><p>At health 1.10 it sends USDT to one fixed address on BNB Chain, the rescue box of this loan.</p><p class="tag simulated">Simulated</p></li>
-    <li><h3>Settle</h3><p>Anyone can make the box repay. Its money goes to that loan or back to the borrower, nowhere else.</p><p class="tag">Contract tested on a fork</p></li>
+    <li><h3>Set aside</h3><p>You put USDT into a confidential balance at NEAR Intents. Its size is not published.</p><p class="tag" data-text="tag-aside">Live</p></li>
+    <li><h3>Watch</h3><p data-text="how-watch">A program that you run reads the loan from two BNB Chain nodes. It orders at health 1.15. Below 1.00 a loan can be liquidated.</p><p class="tag" data-text="tag-watch">Live, in a drill</p></li>
+    <li><h3>Pay</h3><p>It orders USDT from that balance to one fixed address on BNB Chain, the rescue box of this loan.</p><p class="tag" data-text="tag-pay">Live</p></li>
+    <li><h3>Repay</h3><p>The box repays the loan. Anyone may call it and pays the gas. The money can only reach the loan or its borrower. Now the debt is lower.</p><p class="tag" data-text="tag-repay">Live</p></li>
   </ol>
+  <p class="quiet">Health is the collateral that counts, divided by the debt. Of bitcoin and BNB, Venus <a href="evidence/venus-2026-12-31.txt">counts 80%</a>.</p>
+  <details class="simulator">
+    <summary>Try a fall of your own</summary>
+    <p>A model of one loan, with the rules of our contract. Find the point where a reserve no longer helps.</p>
+    <div class="rescue">
+    <figure class="rescue-figure">
+      <svg id="boat" role="img" aria-label="The loan as a boat. The figures beside it say the same."></svg>
+    </figure>
+
+    <form id="simulator" class="rescue-controls" aria-label="Rescue simulator">
+      <fieldset class="switch">
+        <legend>Look at this loan as</legend>
+        <label><input type="radio" name="view" value="market"><span>the market</span></label>
+        <label><input type="radio" name="view" value="borrower" checked><span>the borrower</span></label>
+      </fieldset>
+
+      <div class="field">
+        <label for="fall">Price falls by</label>
+        <output id="fall-out" for="fall">0%</output>
+        <input id="fall" type="range" min="0" max="60" step="1" value="0">
+        <p class="presets">
+          <button type="button" data-fall="30">Drop 30%</button>
+          <button type="button" data-fall="50">Drop 50%</button>
+        </p>
+      </div>
+
+      <div id="reserve-field" class="field reserve">
+        <label for="reserve">Reserve set aside</label>
+        <output id="reserve-out" for="reserve">$200</output>
+        <input id="reserve" type="range" min="0" max="400" step="10" value="200">
+      </div>
+      <p id="reserve-unknown" class="quiet" hidden>The market does not see the reserve. Look at the loan as the borrower to change it.</p>
+
+      <ol class="steps">
+        <li><button type="button" id="pay" class="simulated">Pay $200 into the rescue box</button></li>
+        <li><button type="button" id="checked">Repay, if that saves the loan</button></li>
+        <li id="refused" hidden>
+          <button type="button" id="reclaim">Borrower takes it back</button>
+          <button type="button" id="best-effort">Repay anyway</button>
+        </li>
+      </ol>
+
+      <p id="outcome" class="outcome" role="status"></p>
+
+      <dl class="ledger">
+        <div><dt>Debt</dt><dd id="l-debt"></dd></div>
+        <div><dt>Collateral counted</dt><dd id="l-weighted"></dd></div>
+        <div><dt id="l-room-name">Room</dt><dd id="l-room"></dd></div>
+        <div><dt>In the rescue box</dt><dd id="l-box"></dd></div>
+        <div><dt>Back with the borrower</dt><dd id="l-borrower"></dd></div>
+        <div><dt>Paid to the caller</dt><dd>$0</dd></div>
+      </dl>
+      <p class="quiet">Nothing is signed or sent. <button type="button" id="reset" class="link">Start over</button></p>
+    </form>
+    </div>
+  </details>
 </section>
 
-<section id="crash" class="crash" aria-labelledby="crash-title">
-  <div class="crash-intro">
-    <h2 id="crash-title">On 4 December 2026, BNB lost 16% within an hour</h2>
-    <p>We replayed every second of it against a loan at every liquidation price on the way down, 0.05% apart. The prices are recorded. The loans, each $1,000 with $200 set aside, are modeled.</p>
+<section id="find" class="tell" aria-labelledby="find-title">
+  <h2 id="find-title">Can you tell what is left?</h2>
+
+  <div class="trail">
+    <h3 id="trail-title">What the whole trail gives away</h3>
+    <p data-text="trail-lead">A rescue leaves four public traces. Beside them stands our own run of 31 December 2026. <strong>Both wallets, the borrower's and the reserve's, got their money from one wallet of ours, so anyone can link them.</strong></p>
+    <div class="scroll" tabindex="0" role="region" aria-label="Four public traces of a rescue">
+    <table>
+      <thead><tr><td></td><th scope="col">Everyone sees</th><th scope="col">An outsider can tell</th><th scope="col">Our own run</th><th scope="col">Left, if the deposits were all</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">1. The reserve is filled</th><td data-label="Everyone sees:">A transfer to a one-time address of NEAR Intents, with sender, amount and time</td><td data-label="An outsider can tell:">The most that this deposit has added. Whose reserve it is, if the sender can be linked to the borrower</td><td class="place" data-label="Our own run:"><p data-text="trail-filled">5.10 USDT from <a href="https://bscscan.com/address/0x49fdfbe44f7eceb7a9f54b399262eb44a65d9934">0x49fdfb…5d9934</a>: <a href="https://bscscan.com/tx/0x17c7076fa6700c91fb8608b2e07418180155b6df77d43b94f6c099c3fa5728dd">transaction 1</a>, <a href="https://bscscan.com/tx/0xd88b5bfd0852a07c269f10ca909e7a4354bce693bbf3ab5df6dc8ea1336c6ce7">transaction 2</a>. 0.0899 USDT came back before the run: <a href="https://bscscan.com/tx/0x7a604380e3a0bc7aaf6cbfa4132b634c61ef7bf01b2fdafc9d2b26289655f8a3">transaction</a>.</p><p data-text="trail-funding">Both wallets were filled from one wallet of ours, through Relay. So anyone can tie this reserve to the borrower.</p></td><td class="place" data-label="Left, if the deposits were all:"><p data-text="trail-left-1">At most 5.01 USDT</p></td></tr>
+        <tr><th scope="row">2. It pays</th><td data-label="Everyone sees:">A transfer from NEAR's bridge into the rescue box, and the loan that the box belongs to</td><td data-label="An outsider can tell:">That this loan was helped, and with how much. A deposit of fitting size and time can be matched with it, even though the bridge pays many others: <span id="crowd-paid">128</span> addresses in <span id="crowd-hours">1.6</span> hours of 30 and 31 December</td><td class="place" data-label="Our own run:"><p data-text="trail-paid">3.0695 USDT: <a href="https://bscscan.com/tx/0xc6345f586411e1596538a955e897544ecec76b3f649c3dff2cb46929e4f829b9">transaction</a>. Sender: 0x073c8a…7f5720. NEAR's signed receipt names it, and no account.</p></td><td class="place" data-label="Left, if the deposits were all:"><p data-text="trail-left-2">At most 1.9404 USDT. Too little to pay the same once more.</p></td></tr>
+        <tr><th scope="row">3. The loan is repaid</th><td data-label="Everyone sees:">Venus's own event: what was repaid, and what is still owed</td><td data-label="An outsider can tell:">The new limit of the loan, and where the rule asks for the next payment. Not if there is money for it</td><td class="place" data-label="Our own run:"><p data-text="trail-lower">3.0695 USDT: <a href="https://bscscan.com/tx/0xc0e9a2ba871f567adccc3ab55969f25541345863d5c48f256ca473f3f3d7dd78">transaction</a>. The debt fell from 10.00 USDT to 6.9304 USDT, and the health of the loan rose from 1.83 to 2.64.</p></td><td class="place" data-label="Left, if the deposits were all:"><p data-text="trail-left-3">Nothing new</p></td></tr>
+        <tr><th scope="row">4. The rest goes home</th><td data-label="Everyone sees:">A transfer from NEAR's bridge to a wallet</td><td data-label="An outsider can tell:">About how much was left, less fees. If it is the wallet of the deposit, the circle is closed</td><td class="place" data-label="Our own run:"><p data-text="trail-home">Nothing since the run.</p><p data-text="trail-recovery">Before the run, a small part came home as a test, to the wallet of the deposits. The rest is still in use.</p></td><td class="place" data-label="Left, if the deposits were all:"><p data-text="trail-left-4">Nothing new</p></td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p data-text="trail-public">Had a public wallet paid instead, one look at it would show the exact rest after every step. It would have shown 1.9404 USDT after the payment.</p>
+    <p data-text="trail-end">If the deposits that everyone sees are all there ever were, this trail gives the reserve away. <strong>Our own run is like that.</strong> The trail fails only if part of the reserve came earlier or from elsewhere, by a confidential transfer inside NEAR Intents. That is the model below.</p>
+    <p class="quiet">NEAR's operators can read the balance at any time. <a href="judges.html#sees">Who can see what</a></p>
   </div>
 
-  <form id="settings" class="settings" aria-label="Replay settings">
-    <div class="field">
-      <label for="trigger">Pay out at health</label>
-      <select id="trigger">
-        <option value="1.03">1.03</option>
-        <option value="1.05">1.05</option>
-        <option value="1.08">1.08</option>
-        <option value="1.1" selected>1.10</option>
-        <option value="1.15">1.15</option>
-        <option value="1.2">1.20</option>
-      </select>
-    </div>
-    <div class="field reserve">
-      <label for="delay">Payout takes</label>
-      <output id="delay-out" for="delay">35 s</output>
-      <input id="delay" type="range" min="5" max="480" step="5" value="35">
-    </div>
-    <div class="field">
-      <label for="loan">Loan liquidated below</label>
-      <output id="loan-out" for="loan"></output>
-      <input id="loan" type="range" min="0" max="262" step="1" value="0">
-    </div>
-    <button type="button" id="worst">Shortest warning</button>
-  </form>
-
-  <figure class="replay-figure">
-    <figcaption id="replay-text" class="figure-title"></figcaption>
-    <div class="plot"><svg id="replay" role="img" aria-labelledby="replay-text"></svg><div class="tip" id="replay-tip" hidden></div></div>
-    <div class="player">
-      <button type="button" id="play">Replay</button>
-      <input id="time" type="range" min="0" max="1000" step="1" value="1000" aria-label="Time in the replay">
-      <dl class="readout">
-        <div><dt>UTC</dt><dd id="r-time"></dd></div>
-        <div><dt>BNB</dt><dd id="r-price"></dd></div>
-        <div><dt>Health alone</dt><dd id="r-alone"></dd></div>
-        <div><dt>Health with the reserve</dt><dd id="r-helped"></dd></div>
+  <h3 id="model-title">A model where something can stay hidden</h3>
+  <p data-text="game-lead">Yesterday $200 went into the reserve of this loan, for everyone to see. Today the price is down 8%, and the reserve has just paid.</p>
+  <div class="decide">
+    <figure><svg id="seen" role="img" aria-label="The loan after the payment, as everyone sees it. The figures beside it say the same."></svg></figure>
+    <div>
+      <dl class="facts">
+        <div><dt>Deposit</dt><dd data-text="game-deposit">$200, yesterday</dd></div>
+        <div><dt>Debt before</dt><dd data-text="game-before">$1,000</dd></div>
+        <div><dt>Payment</dt><dd data-text="game-paid">$131.52</dd></div>
+        <div><dt>Debt now</dt><dd data-text="game-after">$868.48</dd></div>
+        <div><dt>Collateral counted</dt><dd data-text="game-collateral">$1,150</dd></div>
+        <div><dt>Paid by</dt><dd><a href="evidence/bridge-2026-12-31.txt">NEAR's bridge, which pays for many</a></dd></div>
+        <div><dt>Left in the reserve</dt><dd class="none">Not published</dd></div>
       </dl>
+      <p class="quiet" data-text="game-hint">The deposit less the payment is $68.48. That is all that is left, unless something was in the reserve before.</p>
+      <p id="question" class="question" data-text="game-question">The price is now down 38%. Does the loan survive?</p>
+      <div class="choices" role="group" aria-labelledby="question">
+        <button type="button" data-answer="floats" aria-pressed="false">It survives</button>
+        <button type="button" data-answer="sinks" aria-pressed="false">It runs aground</button>
+        <button type="button" data-answer="unknown" aria-pressed="false">I cannot tell</button>
+      </div>
+      <p id="answer-text" class="outcome" role="status"></p>
     </div>
-    <div class="timebar" id="timebar" role="img"><span id="bar-pay"></span><span id="bar-left"></span></div>
-    <p id="verdict" class="outcome"></p>
-  </figure>
+  </div>
 
-  <figure class="all-figure">
-    <figcaption id="all-text" class="figure-title"></figcaption>
-    <div class="plot"><svg id="all" role="img" aria-labelledby="all-text"></svg><div class="tip" id="all-tip" hidden></div></div>
-    <p class="quiet">Each point on the line is one loan. Its height is the time between the payout order and the moment it could be liquidated. Choose any point to replay it.</p>
+  <div id="answer" hidden>
+    <p data-text="game-fit">Two reserves fit what you saw: the same deposit, and the same payment to the last unit. One of them already held another $200, which had come in by a confidential transfer inside NEAR Intents.</p>
+    <div class="pair">
+      <figure><svg id="run-0" role="img" aria-labelledby="run-0-text"></svg><figcaption id="run-0-text" data-text="game-small"><strong>The deposit was all.</strong> It pays $67.80 more. About $0.68 remains, too little for another payment. The loan ends $25.68 short and can be liquidated.</figcaption></figure>
+      <figure id="fit-1"><svg id="run-1" role="img" aria-labelledby="run-1-text"></svg><figcaption id="run-1-text" data-text="game-large"><strong>Another $200 was there before.</strong> It pays $114.22 and $99.20 more and has $55.06 left. The loan ends with $119.94 of room.</figcaption></figure>
+      <p id="ruled-out" hidden>Ruled out. This reserve held money from before, and you assume that there was none.</p>
+    </div>
+    <fieldset class="switch assume">
+      <legend>Now assume that</legend>
+      <label><input type="radio" name="assume" value="more" checked><span>something may have been there before</span></label>
+      <label><input type="radio" name="assume" value="all"><span>the deposit was all there was</span></label>
+    </fieldset>
+    <p class="outcome" role="status"><span data-when="more" data-text="game-more">Then you cannot tell. The loan breaks at a fall of about 36% or 52%, and this payment does not say which.</span><span data-when="all" data-text="game-all" hidden>Then you can tell. $200 went in and $131.52 came out, so at most $68.48 is left, and the loan breaks at a fall of about 36%. The confidential balance has not helped.</span></p>
+    <p data-text="game-end">The second payment says more. The published rule asks for $114.22. A payment of $67.80 says that the reserve could not pay more.</p>
+    <div class="scroll" tabindex="0" role="region" aria-label="The same loan with a public wallet">
+    <table>
+      <thead><tr><td></td><th scope="col">Paid from the confidential balance</th><th scope="col">Paid by a public wallet</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">The first payment</th><td data-label="Confidential:" data-text="game-paid">$131.52</td><td data-label="Public wallet:" data-text="game-paid">$131.52</td></tr>
+        <tr><th scope="row">What the payer still has</th><td data-label="Confidential:"><span data-when="more" data-text="game-left-more">Not published</span><span data-when="all" data-text="game-left-all" hidden>At most $68.48</span></td><td data-label="Public wallet:"><span data-when="more" data-text="game-left-public-more">$68.48 or $268.48, one look at the wallet</span><span data-when="all" data-text="game-left-public-all" hidden>$68.48, one look at the wallet</span></td></tr>
+        <tr><th scope="row">Where the loan breaks</th><td data-label="Confidential:"><span data-when="more" data-text="game-breaks-more">At a fall of about 36% or 52%. The payment does not say which</span><span data-when="all" data-text="game-breaks-all" hidden>At a fall of about 36%. Anyone can work it out</span></td><td data-label="Public wallet:"><span data-when="more" data-text="game-breaks-public-more">At a fall of about 36% or 52%. Anyone can work out which</span><span data-when="all" data-text="game-breaks-public-all" hidden>At a fall of about 36%. Anyone can work it out</span></td></tr>
+      </tbody>
+    </table>
+    </div>
     <details>
-      <summary>All triggers as a table</summary>
-      <div class="scroll" tabindex="0" role="region" aria-label="Warning time by trigger">
-      <table id="summary">
-        <thead><tr><th scope="col">Pay out at health</th><th scope="col">Loans</th><th scope="col">Shortest warning</th><th scope="col">1 in 10 below</th><th scope="col">Half below</th><th scope="col">Too late at <span id="late-head">35 s</span></th></tr></thead>
-        <tbody></tbody>
+      <summary>Exact figures</summary>
+      <p class="quiet" data-text="game-rule">By the rule of <a data-repo="watcher/health.ts"><code>watcher/health.ts</code></a>: at health 1.15, pay what brings the loan to 1.25 after a further fall of 5.6%, and at most the reserve divided by 1.01. No payment below 1% of the debt. No fees, no interest, and each payment settles before the price falls on. In units of 0.000000000000000001 USD.</p>
+      <div class="scroll" tabindex="0" role="region" aria-label="Exact figures of both reserves">
+      <table id="exact">
+        <thead><tr><td></td><th scope="col">The deposit was all</th><th scope="col">More was there before</th></tr></thead>
+        <tbody data-block="exact"><tr><th scope="row">First payment</th><td>131520000000000000000</td><td>131520000000000000000</td></tr><tr><th scope="row">Second payment</th><td>67801980198019801980</td><td>114222489600000000000</td></tr><tr><th scope="row">Third payment</th><td>None</td><td>99199947767808000000</td></tr><tr><th scope="row">Debt at the end</th><td>800678019801980198020</td><td>655057562632192000000</td></tr><tr><th scope="row">Collateral minus debt</th><td>−25678019801980198020</td><td>119942437367808000000</td></tr></tbody>
       </table>
       </div>
     </details>
+  </div>
+</section>
+
+<section id="time" class="crash" aria-labelledby="time-title">
+  <div class="crash-intro">
+    <h2 id="time-title" data-text="time-title">Why the order goes out at health 1.15</h2>
+    <p data-text="time-gap">On the night of the crash, NEAR's bridge on BNB Chain made no payout in USDT or USDC for 10 minutes, from 23:20 to 23:30 UTC. That was the largest gap between two such payouts in our sample of 30 hours. It is public chain data. It does not say why, and it is no judgment of the service.</p>
+    <p data-text="time-early">An order has to leave early enough to wait out such a gap. <strong>For the same 20 real loans, we saw a payout of the bridge before the liquidation in 17 cases for orders at 1.10, and in all 20 for orders at 1.15. None of these payouts was ours.</strong> That speaks for an earlier order. It does not prove the best one.</p>
+  </div>
+
+  <figure class="measured">
+    <figcaption class="figure-title" data-text="time-chart">The gap, and the shortest warning of these 20 loans</figcaption>
+    <table id="warnings">
+      <thead><tr><th scope="col">The night of 4 December</th><th scope="col">How long</th><td class="scale"></td></tr></thead>
+      <tbody data-block="warnings"><tr><th scope="row">Largest gap between payouts</th><td>10 min</td><td class="scale" aria-hidden="true"><svg class="bars"><rect class="gap" width="32.60%" y="6" height="16" rx="2"/><line x1="32.60%" x2="32.60%" y1="0" y2="100%"/></svg></td></tr><tr><th scope="row">Shortest warning, order at 1.10</th><td>2 min</td><td class="scale" aria-hidden="true"><svg class="bars"><rect class="arrive" width="6.29%" y="6" height="16" rx="2"/><line x1="32.60%" x2="32.60%" y1="0" y2="100%"/></svg></td></tr><tr><th scope="row">Shortest warning, order at 1.15</th><td>over 30 min</td><td class="scale" aria-hidden="true"><svg class="bars"><rect class="arrive" width="94.34%" y="6" height="16" rx="2"/><line x1="32.60%" x2="32.60%" y1="0" y2="100%"/></svg></td></tr><tr><th scope="row">Our own run, 31 December</th><td>31 s</td><td class="scale" aria-hidden="true"><svg class="bars"><rect class="own" width="1.62%" y="6" height="16" rx="2"/><line x1="32.60%" x2="32.60%" y1="0" y2="100%"/></svg></td></tr></tbody>
+    </table>
+    <p class="quiet">A warning runs from the last minute in which the health of a loan falls below the threshold to its first liquidation. A payout counts if the bridge paid somebody at least 60 seconds after the start of the warning and at least 10 seconds before the liquidation.</p>
   </figure>
+  <figure class="measured own" data-block="measured"><h3>Our own runs, from the order to the lower debt</h3>
+<div class="scroll" tabindex="0" role="region" aria-label="Our own runs">
+<table id="measured">
+<thead><tr><th scope="col">Repayment</th><th scope="col">Proven by</th><th scope="col" class="key-arrive">Order to box</th><th scope="col" class="key-settle">Box to lower debt</th><th scope="col">In&nbsp;all</th><td class="scale"></td></tr></thead>
+<tbody><tr><th scope="row">2026-12-31 09:22:16 UTC, 3.0695 USDT</th><td>NEAR's signed log</td><td>25 s</td><td>6 s</td><td>31 s</td><td class="scale" aria-hidden="true"><svg class="bars"><rect class="arrive" width="79.06%" y="4" height="20"/><rect class="settle" x="79.06%" width="18.98%" y="4" height="20"/></svg></td></tr></tbody>
+</table>
+</div>
+<p class="quiet">The order is timed by our own clock, arrival and repayment by the blocks of BNB Chain. Step by step, after the order: accepted by NEAR after 2 s, payout in a block after 25 s, payout final after 29 s, box called after 31 s, repayment in a block after 31 s, repayment final after 33 s. No run of ours has met a crash, so this does not show how long one takes in a crash. Every run that we have started is in this table: one so far.</p></figure>
+
+  <details class="replay-of">
+    <summary>Replay the night with recorded prices</summary>
+    <p data-text="replay-lead">Recorded BNB prices of 4 and 5 December, and <span class="simulated">modeled loans</span> of $1,000 with $200 set aside: one for each liquidation price on the way down, 0.05% apart. In a gap of ten minutes, orders at 1.10 come too late for 82 of 263, and orders at 1.15 for none of 174.</p>
+    <p class="quiet" data-text="replay-pace">The 35 seconds that a rescue takes here are our one run, plus 3 seconds between two looks at the loan, rounded up.</p>
+    <form id="settings" class="settings" aria-label="Replay settings">
+      <div class="field">
+        <label for="trigger">Order at health</label>
+        <select id="trigger">
+          <option value="1.03">1.03</option>
+          <option value="1.05">1.05</option>
+          <option value="1.08">1.08</option>
+          <option value="1.1">1.10</option>
+          <option value="1.15" selected>1.15</option>
+          <option value="1.2">1.20</option>
+        </select>
+      </div>
+      <div class="field pace">
+        <label for="delay">Rescue takes</label>
+        <output id="delay-out" for="delay">60 s</output>
+        <input id="delay" type="range" min="5" max="1800" step="5" value="60">
+      </div>
+      <div class="field">
+        <label for="loan">Loan liquidated below</label>
+        <output id="loan-out" for="loan"></output>
+        <input id="loan" type="range" min="0" max="173" step="1" value="0">
+      </div>
+      <p class="presets">
+        <button type="button" id="worst">Tightest loan</button>
+        <button type="button" data-delay="600">10 min gap</button>
+        <button type="button" data-delay="1500">25 min gap</button>
+      </p>
+    </form>
+
+    <figure class="replay-figure">
+      <figcaption id="replay-text" class="figure-title"></figcaption>
+      <div class="plot"><svg id="replay" role="img" aria-labelledby="replay-text"></svg><div class="tip" id="replay-tip" hidden></div></div>
+      <div class="player">
+        <button type="button" id="play">Replay</button>
+        <input id="time-slider" type="range" min="0" max="1000" step="1" value="1000" aria-label="Time in the replay">
+        <dl class="readout">
+          <div><dt>UTC</dt><dd id="r-time"></dd></div>
+          <div><dt>BNB</dt><dd id="r-price"></dd></div>
+          <div><dt>Health alone</dt><dd id="r-alone"></dd></div>
+          <div><dt>Health with the rescue</dt><dd id="r-helped"></dd></div>
+        </dl>
+      </div>
+      <div class="timebar" id="timebar" role="img"><span id="bar-pay"></span><span id="bar-left"></span></div>
+      <p id="verdict" class="outcome"></p>
+    </figure>
+
+    <figure class="all-figure">
+      <figcaption id="all-text" class="figure-title"></figcaption>
+      <div class="plot"><svg id="all" role="img" aria-labelledby="all-text"></svg><div class="tip" id="all-tip" hidden></div></div>
+      <p class="quiet">Each point on the line is one modeled loan of $1,000 with $200 set aside. Its height is the time from the order to liquidation. Choose any point to replay it. A debt that falls in the same second as the price counts as too late.</p>
+      <details>
+        <summary>All triggers as a table</summary>
+        <div class="scroll" tabindex="0" role="region" aria-label="Warning time by trigger">
+        <table id="summary">
+          <thead><tr><th scope="col">Order at health</th><th scope="col">Loans</th><th scope="col">Shortest warning</th><th scope="col">1 in 10 below</th><th scope="col">Half below</th><th scope="col">Too late at <span id="late-head">60 s</span></th></tr></thead>
+          <tbody></tbody>
+        </table>
+        </div>
+      </details>
+    </figure>
+  </details>
 </section>
 
-<section id="real" class="real" aria-labelledby="real-title">
-  <h2 id="real-title">What is real on this page</h2>
-  <div class="scroll" tabindex="0" role="region" aria-label="Table of real and simulated parts">
-  <table>
-    <thead><tr><th scope="col">Part</th><th scope="col">Status</th><th scope="col">Where it comes from</th></tr></thead>
-    <tbody>
-      <tr><th scope="row">BNB prices</th><td>Recorded</td><td>Lowest Binance BNB/USDT price of each of 108,000 seconds, 4 December 12:00 to 5 December 18:00 UTC.</td></tr>
-      <tr><th scope="row">Warning times</th><td>Computed</td><td>Worked out in your browser from those prices, and tested against the watcher's own figures.</td></tr>
-      <tr><th scope="row">Rescue contracts</th><td>Tested on a fork</td><td>40 Foundry tests, 10 of them against the real Venus and USDT contracts on a read-only copy of BNB Chain mainnet. There, a loan with a one-fifth reserve was safe after a 35% fall and broke at 37%.</td></tr>
-      <tr><th scope="row">The Venus loans here</th><td>Modeled</td><td>$1,000 of USDT debt against BNB. The page repeats the contract's arithmetic, not a live position.</td></tr>
-      <tr class="simulated"><th scope="row">35-second payout</th><td>Assumed</td><td><a href="https://github.com/nicholas-source/bluetail/blob/HEAD/docs/EVIDENCE.md">Bluetail</a>, another project, reported seven live payouts to BNB Chain that took 25 to 36 seconds. Nightkeel has not measured one.</td></tr>
-      <tr class="simulated"><th scope="row">NEAR Intents</th><td>Simulated</td><td>No partner key, no confidential balance and no payout behind this page.</td></tr>
-      <tr class="simulated"><th scope="row">ZEC wallet</th><td>Simulated</td><td>No shielded transaction was made. There are no transaction numbers to show.</td></tr>
-    </tbody>
-  </table>
-  </div>
-  <div class="limits">
-    <h3>What can still go wrong</h3>
+<section id="judges" class="real" aria-labelledby="judges-title">
+  <h2 id="judges-title">For judges</h2>
+  <p class="lead">Ten claims, each with its file and its command. What is not real yet says so.</p>
+  <p><a class="button next" href="judges.html">Check every claim</a></p>
+  <div class="two">
+    <div>
+    <h3>What is real</h3>
+    <dl class="kinds">
+      <div><dt>Live</dt><dd data-text="real-live">One live repayment of a loan of our own on Venus: <a href="https://bscscan.com/tx/0xc6345f586411e1596538a955e897544ecec76b3f649c3dff2cb46929e4f829b9">payout</a>, <a href="https://bscscan.com/tx/0xc0e9a2ba871f567adccc3ab55969f25541345863d5c48f256ca473f3f3d7dd78">repayment</a>, <a href="https://bscscan.com/address/0x8199196538f23abb328390f97bd831c702a3526a">contract</a> with <a href="https://repo.sourcify.dev/56/0x8199196538F23ABb328390F97bd831c702A3526A">its verified source</a>. Venus, BNB Chain and NEAR's signed log agree.</dd></div>
+      <div><dt>Recorded</dt><dd>The liquidations of 4 and 5 December, from Venus's own API. The gap between two payouts of NEAR's bridge, from BNB Chain. The BNB price of each of 108,000 seconds, from Binance.</dd></div>
+      <div><dt>Tested</dt><dd>The contracts, also against the real Venus on a read-only copy of BNB Chain. The watcher, interrupted at each write and at each request, and started again.</dd></div>
+      <div class="simulated"><dt>Modeled</dt><dd>What a reserve could have covered, for the real loans in the chart. The invented loans in the drawings, in the simulator and in the replay.</dd></div>
+      <div class="simulated"><dt>Simulated</dt><dd data-text="real-simulated">Every payout in the drawings and in the simulator.</dd></div>
+    </dl>
+    </div>
+    <div>
+    <h3>What can go wrong</h3>
     <ul>
-      <li>The payout is late, Venus pauses repayments, or BNB falls faster than it did that night. The loan can then be liquidated.</li>
-      <li>This is one crash, one kind of collateral, and exchange prices instead of the Venus price feed.</li>
-      <li>The contracts were never deployed and nobody has audited them.</li>
+      <li>The rescue is late, Venus pauses repayments, or the price falls faster than it did that night. The loan can then be liquidated.</li>
+      <li>NEAR's Agent API is an experimental service. It can be down, and money in it can be lost.</li>
+      <li>All figures about losses come from one crash.</li>
+      <li data-text="limit-live">The one live repayment was small. It ran on a healthy loan of our own, with a raised trigger, and has not met a crash. The contracts are not audited.</li>
+      <li>ZEC is not used. Code for a reserve in ZEC is still in the repository. Only our tests and an offline simulation run it.</li>
     </ul>
+    </div>
   </div>
-</section>
-
-<section id="privacy" class="privacy" aria-labelledby="privacy-title">
-  <h2 id="privacy-title">Who would see what</h2>
-  <p>This is the design, based on the NEAR Intents documentation. NEAR's operators and whoever runs the watcher would see all of it. Nor is it anonymity: a deposit and a payout can often be matched by amount and time.</p>
-  <div class="scroll" tabindex="0" role="region" aria-label="Table of who would see what">
-  <table>
-    <thead><tr><td></td><th scope="col">Everyone</th><th scope="col">NEAR Intents operators</th><th scope="col">Whoever runs the watcher</th></tr></thead>
-    <tbody>
-      <tr><th scope="row">The Venus loan</th><td>Yes, as today</td><td>Yes</td><td>Yes</td></tr>
-      <tr><th scope="row">That a reserve exists, and its size</th><td><strong>No</strong></td><td>Yes</td><td>Yes</td></tr>
-      <tr><th scope="row">The ZEC deposit</th><td>Amount and time, not the sender</td><td>Yes</td><td>Yes</td></tr>
-      <tr><th scope="row">The swap to USDT</th><td><strong>No</strong></td><td>Yes</td><td>Yes</td></tr>
-      <tr><th scope="row">The rescue payment</th><td>Amount and time</td><td>Yes</td><td>Yes</td></tr>
-      <tr><th scope="row">What is left after it</th><td><strong>No</strong>, until a smaller payment than usual shows it is used up</td><td>Yes</td><td>Yes</td></tr>
-    </tbody>
-  </table>
-  </div>
-</section>
-
-<section id="checks" class="checks" aria-labelledby="checks-title">
-  <h2 id="checks-title">Run the checks yourself</h2>
-  <p>The repository needs Deno, Foundry and Solidity 0.8.28. No key and no wallet.</p>
-  <pre tabindex="0"><code>bash verify.sh          <span># offline: 44 watcher, 8 page and 30 contract tests</span>
-bash verify.sh --fork   <span># adds 10 tests on a read-only BNB Chain fork</span></code></pre>
-  <p><a href="evidence/verification-2026-12-28.txt">Read the recorded run of 28 December 2026</a>, with the version of every tool.</p>
 </section>
 </main>
 
 <footer>
-  <p>Nightkeel is an unaudited prototype under the MIT licence, built with AI assistance. Automatic loan repayment existed before it, for example in <a href="https://github.com/RaYYeR220/ballast">Ballast</a> on BNB Chain. This page makes no network requests. Set in Alegreya Sans, under the <a href="fonts/OFL.txt">SIL Open Font License</a>.</p>
+  <p>Nightkeel is an unaudited prototype under the MIT licence, built with AI assistance. NEAR Intents provides the confidential balance. It has not endorsed Nightkeel and gives no support for it. Automatic loan repayment existed before, for example in <a href="https://github.com/RaYYeR220/ballast">Ballast</a> on BNB Chain. This page asks no other server. Set in Alegreya Sans, under the <a href="fonts/OFL.txt">SIL Open Font License</a>.</p>
 </footer>
-<noscript><p class="noscript">The simulator and the replay need JavaScript. The tables on this page do not.</p></noscript>
+<noscript><p class="noscript">The drawings, the simulator and the replay with its table need JavaScript. The texts and the chart of the real loans do not.</p></noscript>
 </body>
 </html>

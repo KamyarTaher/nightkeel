@@ -1,0 +1,416 @@
+Nightkeel verification, 31 December 2026, 11:06 UTC
+Fork calls read public BNB Chain state. No transaction was sent.
+
+forge Version: 1.11.0-Homebrew
+Commit SHA: a85487150c92bfc121bd8e574288c60373253c0c
+node v24.22.2
+deno 2.9.8 (stable, release, aarch64-apple-darwin)
+v8 15.0.245.2-rusty
+typescript 6.0.3
+
+$ bash verify.sh --fork
+Checked 59 files
+Checked 58 files
+Check watcher/bnb.ts
+Check watcher/health.ts
+Check watcher/keccak.ts
+Check watcher/live.ts
+Check watcher/near.ts
+Check watcher/noir.ts
+Check watcher/oneclick.ts
+Check watcher/owner.ts
+Check watcher/replay.ts
+Check watcher/run.ts
+Check watcher/simulation.ts
+Check watcher/store.ts
+Check watcher/worker.ts
+Check watcher/test/bnb.test.ts
+Check watcher/test/budget.test.ts
+Check watcher/test/cast.test.ts
+Check watcher/test/clients.test.ts
+Check watcher/test/doubles.ts
+Check watcher/test/live.test.ts
+Check watcher/test/near.test.ts
+Check watcher/test/owner.test.ts
+Check watcher/test/record.test.ts
+Check watcher/test/resume.test.ts
+Check watcher/test/watcher.test.ts
+Check watcher/test/bnb.test.ts
+Check watcher/test/budget.test.ts
+Check watcher/test/clients.test.ts
+Check watcher/test/live.test.ts
+Check watcher/test/near.test.ts
+Check watcher/test/owner.test.ts
+Check watcher/test/record.test.ts
+Check watcher/test/resume.test.ts
+Check watcher/test/watcher.test.ts
+Check web/test/chain.test.mjs
+Check web/test/claims.test.mjs
+Check web/test/december.test.mjs
+Check web/test/loan.test.mjs
+Check web/test/model.test.mjs
+Check web/test/programs.test.mjs
+Check web/test/render.test.mjs
+Check web/test/reserve.test.mjs
+Check web/test/trail.test.mjs
+Check web/test/verdict.test.mjs
+running 16 tests from ./watcher/test/bnb.test.ts
+Keccak-256 matches the published values and OpenSSL ...
+------- output -------
+DIAGNOSTIC: this runtime has no Keccak to compare with
+----- output end -----
+Keccak-256 matches the published values and OpenSSL ... ok (1ms)
+calls, events and addresses are encoded as Foundry encodes them ... ok (1ms)
+the factory has to be the one built here, on both nodes, on BNB Chain ... ok (3ms)
+both nodes read the loan in one block, dated by the block and not by this machine ... ok (4ms)
+the payout counts once both nodes show it in a final block, and a gift never passes for it ... ok (2ms)
+a payout that landed during a long stop is still found, in searches that a public node accepts ... ok (1ms)
+the box call asks for the whole payout and a safe loan, and waits until its result is final ... ok (4ms)
+without approval, or when the contract would refuse, no box call is sent ... ok (7ms)
+the loan has to end with a dollar of room, or a thousandth of a debt above 1,000 ... ok (15ms)
+a loan that was closed meanwhile gets the money back to its borrower ... ok (5ms)
+a stuck call is replaced under the same nonce at a higher price, up to the limit ... ok (16ms)
+whoever settles, the first event that covers the payout counts, and dust before it does not ... ok (1ms)
+the box call still goes out when one node is down ... ok (1ms)
+the check names what would stop a rescue, and never the box ... ok (17ms)
+a node's errors give the contract's reason and hide the rest of its address ... ok (1ms)
+cast gets every field, so it never has to ask a node ... ok (170µs)
+running 3 tests from ./watcher/test/budget.test.ts
+the most collateral that fits is taken, and every line is priced ... ok (2ms)
+0.05 BNB fits at 460 USD and no longer at 463.59 ... ok (6ms)
+dear gas, a thin loan, or two nodes that differ stop the funding ... ok (14ms)
+running 19 tests from ./watcher/test/clients.test.ts
+approval gate stops before partner key access ... ok (529µs)
+confidential exact-input request and status follow the same memo and deposit ... ok (799µs)
+dry quotes can neither fund nor start polling ... ok (177µs)
+reject expired requests locally and honor a shorter signed deadline ... ok (475µs)
+the wallet rechecks time after validating the recipient ... ok (99µs)
+unverified quote or mismatched status is refused ... ok (86µs)
+fixed destination, confidentiality and slippage checks ... ok (199µs)
+a status marked SUCCESS must still meet the net minimum ... ok (66µs)
+terminal states and bounded polling never create a second quote ... ok (104µs)
+follow existing deposits beyond expiry without funding again ... ok (83µs)
+exact Agent reserve deposit uses the address and returns only to wallet ... ok (161µs)
+no transparent memo or fallback on wallet account change ... ok (101µs)
+a lost wallet reply blocks duplicate attempts ... ok (110µs)
+no deposit is paid when the owner's address is too long to return to ... ok (77µs)
+polling outlasts the quoted time by the minutes a Zcash confirmation can take ... ok (109µs)
+an empty memo is no memo, whatever form the status gives it ... ok (38µs)
+lost status reply stays unknown and the same deposit can be reconciled ... ok (65µs)
+transient status read errors retry within bounds without re-funding ... ok (83µs)
+status memo mismatch, extra quote overrides, and malformed deposit inputs are refused ... ok (208µs)
+running 20 tests from ./watcher/test/live.test.ts
+the planned run orders, follows and settles by itself, and its log is enough for the public record ... ok (14ms)
+a crash, a lost answer or a failed write at any point still gives one payout and one repayment ... ok (825ms)
+a run for one order ends after it, and no crash, restart or lost answer buys a second ... ok (327ms)
+only a larger number typed by a person lets a finished run order again ... ok (7ms)
+a lost answer is no failure: neither a release nor a larger number buys a second payout ... ok (8ms)
+only NEAR's own word that nothing was paid releases an order, and it still counts ... ok (73ms)
+a repeat that NEAR turned down proves nothing either, and a later one settles the order with one payout ... ok (13ms)
+whatever is typed and whatever NEAR answers, no payout joins one that is open or unclear ... ok (1s)
+no node hears of the box before NEAR reports the payout ... ok (4ms)
+the check sends nothing, passes a ready account and names what is wrong with another ... ok (44ms)
+only the box of this loan can be approved, and without approval no order leaves ... ok (4ms)
+an order that left under one grant is never sent again under another ... ok (5ms)
+refused orders are spaced out and ask for the fee again ... ok (14ms)
+an empty reserve without ZEC keeps the watcher looking, so late money still pays ... ok (7ms)
+a reserve in ZEC is swapped at 1.20 and pays below 1.15 ... ok (7ms)
+a payout below the least that the route takes is never ordered ... ok (11ms)
+one node that shows no debt neither stops a rescue nor empties the reserve ... ok (3ms)
+a stop waits for the open order, and takes no new one ... ok (4ms)
+settings are complete or refused, and no message quotes one ... ok (1ms)
+the log says a thing once, and says it again only when it changes ... ok (42ms)
+running 11 tests from ./watcher/test/near.test.ts
+a proof carries the published thumbprint and signs exactly one request ... ok (2ms)
+a payout whose answer is lost is repeated with the same key and body, and NEAR pays once ... ok (3ms)
+without approval nothing that moves money leaves, and reads and previews still work ... ok (1ms)
+only a documented refusal frees the order, and every unclear answer keeps it open ... ok (12ms)
+a repeat that is turned down finds the first attempt, if that one went through ... ok (1ms)
+an order is found by its key, and only NEAR's own proof calls it unpaid ... ok (1ms)
+status and balance accept only an answer about this operation and this asset ... ok (1ms)
+a preview asks for the same payout, moves nothing and never uses the key of an order ... ok (1ms)
+a swap offers all the ZEC at a fair floor, and gives up at once when there is nothing to swap ... ok (1ms)
+the account check names everything that would stop a payout or let one go elsewhere ... ok (12ms)
+no error repeats a key, an address or an account ... ok (741µs)
+running 14 tests from ./watcher/test/owner.test.ts
+the owner's signatures are the ones that NEAR's own library makes ... ok (1ms)
+one signature opens an account that can pay the owner's wallet and nobody else ... ok (5ms)
+armed, the account pays the box and only the box, and never more than the cap in a day ... ok (5ms)
+disarmed, the reserve goes home under the recovery key and the watcher's key is dead ... ok (4ms)
+a frozen account pays nobody, and the way home opens while it is frozen ... ok (3ms)
+while a payout is open nothing changes, unless the owner insists ... ok (2ms)
+a lost answer at any point is made good by the same command, with nothing signed twice ... ok (40ms)
+the owner's key signs nothing but what was asked for ... ok (48ms)
+only the owner's own key can act for the account ... ok (4ms)
+a deposit address is asked for once, for the exact amount, and the money can go home ... ok (2ms)
+an offer of another deposit is refused, and a failed one is named ... ok (878µs)
+the receipt is handed out once it is in the public log, without the account's own data ... ok (1ms)
+rules that are still being written are waited for, and other faults are not ... ok (793µs)
+new keys are private files that are never overwritten, and amounts are read exactly ... ok (3ms)
+running 7 tests from ./watcher/test/record.test.ts
+one command joins NEAR's receipt, the transfer and the repayment, and gives each time on its own ... ok (19ms)
+a changed amount, a changed box and a receipt that counted before are refused ... ok (33ms)
+a source that is missing leaves the entry incomplete, neither good nor bad ... ok (15ms)
+a receipt that names no transaction still counts, and is called circumstantial ... ok (10ms)
+the way from a receipt to the signed state of the log is right for every size ... ok (62ms)
+a proof is made only from a fresh signature and a log that answers ... ok (17ms)
+the watcher's log has to be the one of this rescue, from the decision to the end ... ok (16ms)
+running 12 tests from ./watcher/test/resume.test.ts
+a crash at any write or request still gives exactly one swap, one payout and one repayment ... ok (224ms)
+a watcher that dies again and again still finishes, and still pays once ... ok (49ms)
+the first of two disagreeing readings survives a restart, for 15 seconds ... ok (184ms)
+a restarted watcher repeats the interrupted payout to the byte ... ok (31ms)
+no decision leaves the watcher when it cannot be saved ... ok (451µs)
+a lost, foreign, damaged or incomplete state stops the watcher instead of starting it afresh ... ok (23ms)
+one box has one watcher at a time, and its file is private ... ok (34ms)
+amounts survive the disk to the last unit ... ok (47ms)
+a refused payout is ordered again, but a refused repeat waits for a person ... ok (3ms)
+a watcher frozen before its payout left does not send it, and one frozen after follows it ... ok (1ms)
+a direct ZEC payment is not signed twice across a restart ... ok (63ms)
+thresholds can be raised for a labeled run on a healthy loan, and never to a pointless payout ... ok (19ms)
+running 25 tests from ./watcher/test/watcher.test.ts
+sizing preserves the 5.6% buffer, rounds up, and caps payment ... ok (598µs)
+the swap floor leaves 1% under the guaranteed output and never drops below 75% of spot ... ok (262µs)
+by default the watcher prepares once at 1.20 and pays at 1.15 ... ok (1ms)
+an empty balance asks for a swap again, after a failed one and after a spent one ... ok (581µs)
+the last 1% of a spent reserve is not paid out before a new swap ... ok (149µs)
+cold reserve has its own earlier trigger and no warm withdrawal ... ok (62µs)
+a ZEC reserve that lost value asks for less instead of an impossible minimum ... ok (55µs)
+different node prices require a second distinct block with lower health ... ok (77µs)
+disputed nodes confirm across non-adjacent fresh blocks and expire stale disputes ... ok (109µs)
+one node without the debt cannot veto a rescue ... ok (118µs)
+one node that overstates the debt cannot make a full reserve look empty ... ok (44µs)
+stale reads and freeze prevent payment, and a frozen watcher still shows its open order ... ok (116µs)
+an exact credit leaves room for the fee and 1%, and never asks for more than the balance ... ok (280µs)
+an unclear payout keeps its order open until the credit is seen in the box ... ok (215µs)
+a final failure is reviewed, then released for an order with a new key ... ok (124µs)
+a wrong or insufficient credit goes to review ... ok (77µs)
+a credit read from a BNB Chain log is accepted with checksummed addresses ... ok (32µs)
+a wei sent to the box by a stranger cannot stop the next rescue ... ok (138µs)
+a node behind the settlement block cannot trigger a second payout ... ok (47µs)
+a watcher restarted after every step decides exactly like one that never stopped ... ok (492µs)
+two loans have distinct keys and separate orders ... ok (50µs)
+recompute all first-touch summaries from the 307 record lows ... ok (3ms)
+on 4 December an order at 1.15 left 1,435 s for the payout, and one at 1.10 only 155 s ... ok (8ms)
+a separate 460 s ZEC simulation uses the shortest 1.15 case ... ok (1ms)
+invalid replay and simulation parameters fail closed ... ok (194µs)
+running 11 tests from ./web/test/chain.test.mjs
+two nodes that know the rescue confirm every point, and Venus says what is still owed ... ok (1ms)
+the page and the command read the same values from a node ... ok (233µs)
+a changed record is contradicted at the point that was changed ... ok (240µs)
+a chain that tells another story than the record is caught ... ok (304µs)
+a silent, foreign or incomplete node never confirms anything, and never contradicts either ... ok (703µs)
+a silent node is replaced by the spare one of its own line, and a node that answers never is ... ok (503µs)
+a question to a node carries nothing but the question ... ok (243µs)
+a receipt that NEAR logged and its witness signed proves the payout ... ok (1ms)
+a receipt of another payment, or a changed one, proves nothing ... ok (4ms)
+a receipt counts for the order that the watcher itself decided on, and for no other ... ok (723µs)
+the same arithmetic holds for NEAR's real log ... ok (701µs)
+running 3 tests from ./web/test/claims.test.mjs
+there are ten claims at most, each with a file and a command that exist ... ok (2ms)
+what is not real, or not proven, says so in the state of its claim ... ok (560µs)
+the README has ninety lines at most, one sentence at the top, and the same claims as the judges' page ... ok (1ms)
+running 8 tests from ./web/test/december.test.mjs
+reserves of 5, 10, 15 and 20% cover 10, 39, 73 and 99 of the 99 modeled loans, and 4, 16, 30 and 46 of the 46 ... ok (950µs)
+the note and the data agree on every other figure ... ok (214µs)
+the quiet hours are the six that were counted, in every text ... ok (11ms)
+a model is called a model, and nobody is said to have been saved, awake or asleep ... ok (4ms)
+what we publish about real loans is counts in broad groups, and no account ... ok (220µs)
+a loss is the collateral taken less the debt repaid, added up for each borrower ... ok (183µs)
+every page of the API is read, and an answer with a hole is refused ... ok (806µs)
+the gap holds only if the bridge paid in both blocks and never between them ... ok (4ms)
+running 4 tests from ./web/test/loan.test.mjs
+the debt and the health before and after, if both nodes show the same ... ok (1ms)
+without this evidence no surface makes up a health ... ok (199µs)
+nothing is written if a node forgot the block, if both differ, or if the debt did not fall ... ok (482µs)
+the published loan belongs to the published runs, and fits what they repaid ... ok (432µs)
+running 15 tests from ./web/test/model.test.mjs
+the page's thresholds are the watcher's ... ok (556µs)
+the page sizes a payment exactly like the watcher ... ok (156µs)
+the watcher itself makes the payments of the first picture and of the game, to the last unit ... ok (1ms)
+reserves of $200 and $400 pay the same first $131.52, then one loan is $25.68 short and one has $119.94 ... ok (169µs)
+whoever knows what is left can work out where the loan breaks: at 36% or at 52% ... ok (103µs)
+the first picture: $131.52 and $67.80 paid, afloat after 30% with $74.32, and $125 short without it ... ok (70µs)
+30% fall: $125 short, 200 repaid, $800 of debt and $75 of room ... ok (81µs)
+50% fall: the checked call changes nothing and only the borrower takes the money back ... ok (62µs)
+the reserve moves the breaking point from 20% to 36%, and a surplus goes to the borrower ... ok (35µs)
+money is shown to the cent ... ok (39µs)
+the page's 108,000 prices give the watcher's 307 record lows ... ok (1ms)
+every trigger on the page repeats the published timing table ... ok (5ms)
+a pause of ten minutes is too long for 82 of 263 modeled loans at 1.10, and for none of 174 at 1.15 ... ok (1ms)
+the replayed payout equals the one the Solidity test settles, ordered at 1.10 ... ok (719µs)
+one payout keeps every modeled loan above the lowest price of the crash ... ok (5ms)
+running 8 tests from ./web/test/programs.test.mjs
+many questions in one, and each answer or its absence comes back in its place ... ok (717µs)
+a node that refuses does not stop the others, and silence of all is silence ... ok (550ms)
+nodes that go silent in the middle of the work end it soon ... ok (337ms)
+blocks and times go evenly between two liquidations ... ok (264µs)
+the accounts that lost enough within the hours, each from its first liquidation there ... ok (265µs)
+a loan's need is its largest shortfall, in percent of the debt at noon, with its own prices for both sides ... ok (291µs)
+a warning runs from the last fall below the threshold, and a missing price is the last one ... ok (96µs)
+less debt is a repayment, more collateral a supply, and everything else is nothing ... ok (157µs)
+running 25 tests from ./web/test/render.test.mjs
+both pages and the README say what fits the record, its proof, the watcher and the evidence ... ok (17ms)
+the judges' page links the newest transcript of the tests, by its day ... ok (3ms)
+another threshold in the watcher or another figure in the evidence makes the files outdated ... ok (5ms)
+once a run is recorded, we have said in our own words what no record holds ... ok (11ms)
+a run that repaid nothing is told of, and without one the page says how many there were ... ok (11ms)
+on every surface the live loan is called our own ... ok (38ms)
+both versions have the same texts, and every text has its place ... ok (12ms)
+before a live run nothing sounds like one, and after it nothing says that there was none ... ok (59ms)
+the places of the trail stay visibly empty until the run, and until somebody has filled them ... ok (7ms)
+without NEAR's receipt nothing says that the money was confidential, or that the proof is complete ... ok (23ms)
+with NEAR's receipt every surface says so, and whether it names the transaction ... ok (11ms)
+the answer that the pages show is the one that the command gives ... ok (14ms)
+the pages call the source verified only for the contracts that the archive has ... ok (21ms)
+a receipt that contradicts the record stops the writing ... ok (954µs)
+the figures of a run reach the files from the record alone ... ok (7ms)
+a note is text, whatever it holds, and a record that does not add up is never written ... ok (5ms)
+the bars of our runs are as long as the measured seconds ... ok (7ms)
+the chart of the warnings is drawn to scale, with the end of the gap as a line through every row ... ok (282µs)
+both thresholds are compared on the same loans, and none of the payouts is called ours ... ok (255µs)
+the crowd around a payment is the one that we counted ... ok (507µs)
+the 80% in the drawings is what both nodes said about bitcoin and BNB ... ok (372µs)
+no figure is borrowed, no loan is said to be hunted, and what was too strong is gone ... ok (28ms)
+the main page tells its story in the agreed order ... ok (155µs)
+the main page can reach nothing, and the judges' page only the nodes it names ... ok (1ms)
+a figure that nobody knows stops the writing ... ok (140ms)
+running 10 tests from ./web/test/reserve.test.mjs
+an entry that proves nothing or does not add up is not shown ... ok (805µs)
+the published record adds up ... ok (102µs)
+amounts are rounded down and never look larger than they are ... ok (161µs)
+time runs from the order to the lower debt, and money that only waits in the box does not end it ... ok (120µs)
+our slowest rescue counts, and one without a time says nothing ... ok (64µs)
+the replay takes a round assumption, and our slowest rescue once there is one ... ok (69µs)
+every step after the order is listed on its own, and none that nobody saw ... ok (89µs)
+two nodes that agree give the entry, and the file it is written to gives it back ... ok (977µs)
+a wrong chain, a failed or foreign transaction and a false box are refused ... ok (324µs)
+one node alone, two that disagree and an edited entry do not pass the check ... ok (330µs)
+running 6 tests from ./web/test/trail.test.mjs
+two nodes give the ends of the run, oldest first, and what an outsider can add up ... ok (1ms)
+as long as a part of the trail is not written down, its place says so ... ok (302µs)
+the payout says what NEAR's receipt adds to it, and nothing without one ... ok (415µs)
+what an outsider can say about a second payment turns at the size of the first ... ok (305µs)
+nothing is written from a transfer that does not fit, or from one node alone ... ok (631µs)
+the published trail belongs to a published run, and is there once one is ... ok (380µs)
+running 16 tests from ./web/test/verdict.test.mjs
+missing: NEAR's receipt. The page and the command both say incomplete ... ok (1ms)
+missing: the watcher's order. The page and the command both say incomplete ... ok (1ms)
+missing: the order and its time. The page and the command both say incomplete ... ok (701µs)
+missing: the receipt and the order. The page and the command both say incomplete ... ok (132µs)
+missing: one node. The page and the command both say incomplete ... ok (1ms)
+missing: the other node. The page and the command both say incomplete ... ok (542µs)
+missing: both nodes. The page and the command both say incomplete ... ok (456µs)
+missing: the payout on one node. The page and the command both say incomplete ... ok (586µs)
+missing: a block on one node. The page and the command both say incomplete ... ok (529µs)
+only all parts together are complete, in every combination of what is there ... ok (3ms)
+a receipt that names no transaction still counts for both, and both call it circumstantial ... ok (1ms)
+whatever contradicts the record is wrong for both, and never only incomplete ... ok (7ms)
+several entries are as good as the weakest of them, and nothing counts twice ... ok (3ms)
+how much is proven, without asking anyone ... ok (1ms)
+the command asks the nodes of the page, and a spare one for each that is silent ... ok (3ms)
+a rehearsal can put in its own witness, and then page, texts and command all follow it ... ok (331µs)
+
+ok | 233 passed | 0 failed (6s)
+
+Check watcher/test/cast.test.ts
+running 1 test from ./watcher/test/cast.test.ts
+cast signs the box call as asked, from an encrypted keystore, without a node ... ok (106ms)
+
+ok | 1 passed | 0 failed (107ms)
+
+OFFLINE SIMULATION | 4–5 Dec 2026 BNBUSDT first touches | mock wallet, bridge and settlement
+HF 1.03 | 395 cases | shortest warning 21 s
+HF 1.05 | 356 cases | shortest warning 68 s
+HF 1.08 | 300 cases | shortest warning 111 s
+HF 1.10 | 263 cases | shortest warning 155 s
+HF 1.15 | 174 cases | shortest warning 1435 s
+HF 1.20 | 89 cases | shortest warning 11002 s
+Prefunded USDT | 2026-12-04T22:45:33.000Z to 2026-12-04T23:09:28.000Z
+1435 s warning - 60 s assumed payout = 1375 s left
+Mock USDT repaid 131.62 | debt remaining 868.38
+Direct ZEC | 2026-12-04T22:45:33.000Z to 2026-12-04T23:09:28.000Z
+1435 s warning - 460 s assumed payout = 975 s left
+Mock USDT repaid 200.00 | debt remaining 800.00
+Both payout times are assumed. The live ones are in web/evidence. Past prices cannot guarantee a rescue.
+Watcher settlement matches the Foundry input byte for byte.
+Compiling 24 files with Solc 0.8.28
+Solc 0.8.28 finished in 7.43s
+Compiler run successful!
+
+Ran 31 tests for test/RescueBox.t.sol:RescueBoxTest
+[PASS] testFuzz_accounting(uint112,uint112,uint64,uint112) (runs: 64, μ: 988165, ~: 985842)
+[PASS] testFuzz_checkedMeetsItsLimitsOrChangesNothing(uint16,uint96,uint96,uint64) (runs: 64, μ: 948872, ~: 941976)
+[PASS] testFuzz_netTransferAccounting(uint96,uint16) (runs: 64, μ: 919079, ~: 919346)
+[PASS] testFuzz_priceAndReserve(uint16,uint96) (runs: 64, μ: 908968, ~: 909319)
+[PASS] testFuzz_roundingTokenNeitherBlocksNorTraps(uint64,uint64,uint64) (runs: 64, μ: 1822538, ~: 1823409)
+[PASS] test_accruedInterestAndNoReturnUSDT() (gas: 986717)
+[PASS] test_anyoneCanOpenAnEmptyBoxThatProvesNothing() (gas: 946757)
+[PASS] test_boxAddressCanBeComputedOffline() (gas: 729940)
+[PASS] test_checkedLiquidityFloorAndControllerErrorRollback() (gas: 1777659)
+[PASS] test_checkedRequiresPositiveRepaymentEvenWithZeroFloor() (gas: 1572078)
+[PASS] test_codeAndApprovalFailureThenRetrySameBox() (gas: 1181811)
+[PASS] test_delistedAfterFundingBeforeDeployment() (gas: 921622)
+[PASS] test_emptyReclaimEmitsNoEventAndEnforcesBorrower() (gas: 778856)
+[PASS] test_fall15_healthyThenImproved() (gas: 904420)
+[PASS] test_fall30_recoversWithOneFifthReserve() (gas: 904486)
+[PASS] test_fall50_limitedReserveStillLeavesShortfall() (gas: 1785345)
+[PASS] test_feeOnTransferReportsNetBothWays() (gas: 925383)
+[PASS] test_liquidityFloorNeedsRoomForInterest() (gas: 1726921)
+[PASS] test_marketAndAddressValidation() (gas: 1657695)
+[PASS] test_marketMovedToAnotherControllerCanOnlyBeReclaimed() (gas: 1196659)
+[PASS] test_netBelowQuoteRollsBack() (gas: 934889)
+[PASS] test_onlyBorrowerMayReclaimDuringPause() (gas: 1717290)
+[PASS] test_refusedMoneyCanBeSettledBeforeTheBorrowerReclaims() (gas: 1716019)
+[PASS] test_refusedRefundIsAtomicAndCanBeReclaimed() (gas: 1828498)
+[PASS] test_repaidElsewhereBeforeDelivery() (gas: 921405)
+[PASS] test_separateBorrowersSameMarket() (gas: 1762726)
+[PASS] test_sharedGuardAndSubsequentCall() (gas: 1035841)
+[PASS] test_staleAtDeadlineAndAfter_thenFreshQuote() (gas: 2309532)
+[PASS] test_watcherReplaySettlesAtMeasuredLiquidity() (gas: 947427)
+[PASS] test_zeroCreditRollsBack() (gas: 887113)
+[PASS] test_zeroFirstApprovalAndPartialFillClearsResidue() (gas: 1104163)
+Suite result: ok. 31 passed; 0 failed; 0 skipped; finished in 9.07ms (41.92ms CPU time)
+
+Ran 1 test for test/RescueInvariant.t.sol:RescueInvariantTest
+[PASS] invariant_perBorrowerConservation() (runs: 64, calls: 2048, reverts: 0)
+
+╭---------------+----------+-------+---------+----------╮
+| Contract      | Selector | Calls | Reverts | Discards |
++=======================================================+
+| RescueHandler | accrue   | 537   | 0       | 0        |
+|---------------+----------+-------+---------+----------|
+| RescueHandler | fund     | 498   | 0       | 0        |
+|---------------+----------+-------+---------+----------|
+| RescueHandler | reclaim  | 534   | 0       | 0        |
+|---------------+----------+-------+---------+----------|
+| RescueHandler | settle   | 479   | 0       | 0        |
+╰---------------+----------+-------+---------+----------╯
+
+Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 125.83ms (124.99ms CPU time)
+
+Ran 10 tests for test/RescueFork.t.sol:RescueForkTest
+[PASS] testFuzz_money_has_only_two_ways_out(address,uint96) (runs: 64, μ: 1240253, ~: 1237192)
+[PASS] test_a_loan_cannot_be_rescued_without_money() (gas: 1308798)
+[PASS] test_a_reserve_of_one_fifth_moves_the_real_breaking_point() (gas: 3544977)
+[PASS] test_an_unlisted_market_is_refused() (gas: 62097)
+[PASS] test_checked_rescue_measures_venus_liquidity_and_clears_approval() (gas: 1701798)
+[PASS] test_if_repayment_is_paused_the_borrower_gets_the_money_back() (gas: 1867355)
+[PASS] test_leftover_goes_to_the_borrower() (gas: 1229336)
+[PASS] test_rescue_lifts_the_loan_back_above_water() (gas: 1976240)
+Logs:
+  shortfall before rescue, USD 89
+  gas, first rescue (creates the box) 920872
+  gas, next rescue 249579
+
+[PASS] test_the_bnb_market_gets_no_address() (gas: 1024402)
+[PASS] test_without_rescue_the_borrower_pays_the_penalty() (gas: 1287979)
+Logs:
+  debt repaid by the liquidator, USD 1845
+  collateral taken from the borrower, USD 2027
+  penalty, USD 181
+
+Suite result: ok. 10 passed; 0 failed; 0 skipped; finished in 13.43s (10.87s CPU time)
+
+Ran 3 test suites in 13.43s (13.56s CPU time): 42 tests passed, 0 failed, 0 skipped (42 total tests)
+exit 0
