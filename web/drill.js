@@ -2,7 +2,8 @@
 // retrying a read and checking a receipt must never send another request to pay.
 (() => {
   const MAILBOX = "https://nightkeel-button.nightkeel.workers.dev";
-  const PUBLIC_KEY = ""; // Pin the watcher's 64 hex public verification digits before publishing.
+  // The public half of the key that signs the watcher's reports. Nothing else counts as one.
+  const PUBLIC_KEY = "5b5bd453ac199970bf44649bd07f5897435c741f1313238487b6cf616ced6e35";
   const $ = (id) => document.getElementById(id);
   const panel = $("drill");
   const request = $("request-run");
@@ -15,11 +16,17 @@
   const reason = {
     near: "The NEAR step did not complete.",
     chain: "The chain check did not complete.",
-    refused: "The watcher declined the request.",
+    refused: "NEAR turned the order down.",
     unpaid: "Repayment has not been confirmed.",
     real: "A real price change took priority.",
     off: "The demonstration was switched off.",
     stopped: "The watcher stopped.",
+  };
+  // What the standard rule could do for this loan if BNB really fell. The watcher says no reason and no amount.
+  const protection = {
+    full: "the watcher could order a full rescue.",
+    part: "the watcher could order only part of a rescue.",
+    none: "the watcher could not promise a rescue.",
   };
   const availability = (button, next) =>
     ({
@@ -172,6 +179,7 @@
     request.disabled = true;
     refresh.hidden = false;
     $("run-count").textContent = "";
+    $("run-protection").textContent = "";
     display(null);
     message(text);
   }
@@ -227,6 +235,11 @@
         ? " · Next daily attempt " + utc(daily.next)
         : "";
       $("run-count").textContent = left + " public requests left" + latest + (prove ? nextDaily : "") + ".";
+      // With its time, because an idle page does not ask again.
+      const promise = protection[signed.protection];
+      $("run-protection").textContent = promise
+        ? "Real protection at " + utc(signed.at).slice(11, 16) + " UTC: " + promise
+        : "";
       message(
         (run && !current ? "Latest run #" + run.n + " · " + result(run) + " " : "") +
           (other ? "Another run is in progress. Follow it here." : availability(button, next)),

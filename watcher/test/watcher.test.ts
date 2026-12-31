@@ -210,6 +210,16 @@ test("an exact credit leaves room for the fee and 1%, and never asks for more th
     }
   }
   assert.equal(order(WAD, WAD).kind, "prepare");
+  // A reserve that a limit holds back is not empty. There is nothing to pay with, and no reason to sell the ZEC.
+  const held = (available: bigint, all: bigint) => {
+    const watcher = new LoanWatcher(BOX, "warm");
+    return [watcher.observe(sample, sample, now, available, WAD, all), watcher.saved.state];
+  };
+  const waits = { kind: "hold", reason: "reserve does not cover a payment" };
+  assert.deepEqual(held(0n, usdt), [waits, "READY"]);
+  assert.deepEqual(held(WAD, usdt), [waits, "READY"]);
+  assert.equal((held(50n * WAD, usdt)[0] as { kind: string }).kind, "withdraw");
+  assert.equal(held(0n, 0n)[1], "PREPARING");
   assert.throws(() => order(WAD, -1n), /Invalid balance or fee/);
   assert.throws(() => order(-1n), /Invalid balance or fee/);
 });

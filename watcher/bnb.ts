@@ -34,8 +34,8 @@ function whole(value: unknown): bigint {
 const word = (value: string | bigint): string =>
   (typeof value === "bigint" ? value.toString(16) : address(value).slice(2)).padStart(64, "0");
 const hex = (value: number) => "0x" + value.toString(16);
-const most = (values: bigint[]) => values.reduce((a, b) => a > b ? a : b);
-const least = (values: bigint[]) => values.reduce((a, b) => a < b ? a : b);
+export const most = (values: bigint[]) => values.reduce((a, b) => a > b ? a : b);
+export const least = (values: bigint[]) => values.reduce((a, b) => a < b ? a : b);
 
 const hash = (signature: string) => keccak256(Buffer.from(signature));
 const selector = (signature: string) => hash(signature).slice(0, 10);

@@ -225,7 +225,9 @@ test("status and balance accept only an answer about this operation and this ass
 
 test("a preview asks for the same payout, moves nothing and never uses the key of an order", async () => {
   const { near, agent } = account();
-  assert.deepEqual(await agent.preview(order), { fee: WAD / 100n, minimum: 0n, warnings: [] });
+  assert.deepEqual(await agent.preview(order), {
+    ...{ fee: WAD / 100n, minimum: 0n, warnings: [], against: [] },
+  });
   const [{ body: asked, live }] = near.requests;
   assert.deepEqual([asked, live], [{ ...withdrawal(order), dry: true }, false]);
   assert.equal(near.operations.length, 0);
@@ -233,15 +235,135 @@ test("a preview asks for the same payout, moves nothing and never uses the key o
 
   near.usdt = WAD;
   near.policy.owner_approval = true;
-  assert.deepEqual((await agent.preview(order)).warnings, ["insufficient_balance", "owner_approval"]);
+  const { warnings, against } = await agent.preview(order);
+  assert.deepEqual([warnings, against], [["insufficient_balance", "owner_approval"], [
+    "insufficient_balance",
+  ]]);
   near.minimum = 5n * WAD;
   assert.deepEqual(await agent.preview(order), {
     fee: 0n,
     minimum: 5n * WAD,
     warnings: ["amount_too_low"],
+    against: [],
   });
   revoke(near);
-  await assert.rejects(agent.preview(order), /grant_proof_invalid/);
+  await assert.rejects(
+    agent.preview(order),
+    (e) => e instanceof Refused && /grant_proof_invalid/.test(e.message),
+  );
+});
+
+test("a limit speaks against an order, whether NEAR refuses its preview, as it does, or only warns, as it documents", async () => {
+  const cap = (amount: bigint) => ({ [USDT]: amount.toString() });
+  const none = { fee: 0n, minimum: 0n };
+  const known = { fee: WAD / 100n, minimum: 0n };
+  // The order takes up to 3.1 USDT, and an earlier one of the same size is done.
+  const cases: [Record<string, unknown>, string[]][] = [
+    [{ limits: { per_transaction: cap(31n * WAD / 10n) } }, []],
+    [{ limits: { per_transaction: cap(31n * WAD / 10n - 1n) } }, ["policy_transaction_limit_exceeded"]],
+    [{ limits: { daily: cap(62n * WAD / 10n) } }, []],
+    [{ limits: { daily: cap(62n * WAD / 10n - 1n) } }, ["policy_limit_exceeded"]],
+    [{ limits: { hourly: cap(62n * WAD / 10n - 1n) } }, ["policy_limit_exceeded"]],
+    [{ max_actions_per_hour: 2 }, []],
+    [{ max_actions_per_hour: 1 }, ["policy_action_limit_exceeded"]],
+  ];
+  for (const [change, codes] of cases) {
+    for (const documented of [false, true]) {
+      const { near, agent, world } = account();
+      await agent.withdraw(key, body);
+      world.time += 30_000;
+      near.progress();
+      Object.assign(near.policy, change);
+      near.documented = documented;
+      const said = documented ? codes : codes.map(() => "policy_denied");
+      const answer = codes.length > 0 && !documented ? none : known;
+      assert.deepEqual(await agent.preview(order), { ...answer, warnings: said, against: said });
+      // The order itself gets NEAR's documented refusal, and a day after the end of the first one it is taken.
+      if (codes.length === 0) continue;
+      await assert.rejects(agent.withdraw("d".repeat(64), body), (e) => String(e).includes(codes[0]));
+      world.time += 86_400_000 - 1;
+      const later = codes[0] === "policy_limit_exceeded" && "daily" in (change.limits as object) ? said : [];
+      if (codes[0] !== "policy_transaction_limit_exceeded") {
+        assert.deepEqual((await agent.preview(order)).against, later);
+        world.time += 1;
+        assert.deepEqual((await agent.preview(order)).against, []);
+      }
+    }
+  }
+  // A payout that is too dear for its ceiling is no refusal of the owner's, and its answer names the price.
+  for (const documented of [false, true]) {
+    const { near, agent } = account();
+    Object.assign(near, { fee: WAD, documented });
+    assert.deepEqual(await agent.preview(order), {
+      ...{ fee: WAD, minimum: 0n, warnings: ["above_max_amount_in"], against: [] },
+    });
+  }
+  // A wrong address alone stays a warning. Over a limit it cannot be seen any more.
+  const { near, agent } = account();
+  const away = { ...order, box: HOME };
+  assert.deepEqual((await agent.preview(away)).warnings, ["policy_destination_denied"]);
+  near.policy.limits = { daily: cap(WAD) };
+  assert.deepEqual((await agent.preview(away)).warnings, ["policy_denied"]);
+});
+
+test("a preview that NEAR cannot give is no answer about the order, and an unknown warning speaks against nothing", async () => {
+  const { near, agent, through } = account();
+  const answer = (value: unknown, status = 200) =>
+    through(() => Promise.resolve(Response.json(value, { status })));
+  const failed = (code: string) => ({ errors: [{ code }] });
+  // The codes of a refused order can come for its preview as well.
+  for (const code of ["policy_limit_exceeded", "policy_destination_denied", "spend_budget_exceeded"]) {
+    answer(failed(code), 403);
+    assert.deepEqual((await agent.preview(order)).against, [code]);
+  }
+  for (
+    const [status, code] of [[409, "wallet_frozen"], [409, "route_unavailable"], [
+      409,
+      "policy_not_ready",
+    ]] as const
+  ) {
+    answer(failed(code), status);
+    await assert.rejects(agent.preview(order), (e) => e instanceof Refused && e.message === "NEAR: " + code);
+  }
+  // Without its price, or with one that cannot be, this is no help.
+  for (const quoted_amount_in of [undefined, "1"]) {
+    answer({ errors: [{ code: "above_max_amount_in", meta: { quoted_amount_in } }] }, 409);
+    await assert.rejects(agent.preview(order), Refused);
+  }
+  // Neither is a limit on requests, whatever it will be called one day. Only the owner's own rules say no to the order.
+  for (
+    const [status, code] of [
+      ...[[500, "internal_error"], [409, "a_code_of_next_year"], [429, "request_quota_exceeded"]],
+      ...[[429, "rate_limit_exceeded"], [403, "access_denied"]],
+    ] as [number, string][]
+  ) {
+    answer(failed(code), status);
+    await assert.rejects(agent.preview(order), (e) => !(e instanceof Refused) && String(e).includes(code));
+  }
+  const quote = { amount_in: String(3n * WAD + 5n), amount_out: String(3n * WAD) };
+  const warned = (...codes: string[]) =>
+    answer({
+      dry: true,
+      quote,
+      owner_approval: false,
+      warnings: codes.map((code) => ({ code, detail: "" })),
+    });
+  warned("high_fee", "asset_delivered_as_is", "above_max_amount_in", "a_word_of_next_year");
+  assert.deepEqual((await agent.preview(order)).against, []);
+  const against = [
+    ...["policy_action_denied", "policy_destination_denied", "policy_asset_denied", "policy_limit_exceeded"],
+    ...["policy_transaction_limit_exceeded", "policy_schedule_denied", "policy_action_limit_exceeded"],
+    ...[
+      "policy_usage_unavailable",
+      "spend_budget_exceeded",
+      "spend_price_unavailable",
+      "approval_backlog_full",
+    ],
+    ...["insufficient_balance", "provider_would_refuse"],
+  ];
+  warned(...against);
+  assert.deepEqual((await agent.preview(order)).against, against); // every refusal that NEAR documents for a preview
+  assert.equal(near.operations.length, 0);
 });
 
 test("a swap offers all the ZEC at a fair floor, and gives up at once when there is nothing to swap", async () => {

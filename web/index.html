@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src https://nightkeel-button.nightkeel.workers.dev; base-uri 'none'; form-action 'none'">
 <title>Nightkeel: a confidential reserve for Venus loans</title>
-<meta name="description" content="Nightkeel watches a loan on Venus and orders a repayment from a confidential NEAR Intents balance when the loan nears its limit. Try a small repayment on our loan without a wallet, or check a recorded run.">
+<meta name="description" content="Nightkeel watches a loan on Venus and orders a repayment from a confidential NEAR Intents balance when the loan nears its limit. When the public drill is open, request a small repayment on our loan without a wallet. Or check a recorded run.">
 <meta name="color-scheme" content="light">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="styles.css">
@@ -60,6 +60,7 @@
       <p id="run-status" role="status" aria-atomic="true">Checking availability…</p>
       <div id="run-progress" aria-live="polite" hidden></div>
       <p id="run-count" class="quiet"></p>
+      <p id="run-protection" class="quiet"></p>
       <p class="drill-links"><a href="judges.html#check">Verify archived payments</a> · <a href="#model-title">Compare two reserves</a></p>
       <a class="quiet" href="judges.html#attempts">Limits, funding and attempt history</a>
     </section>
@@ -434,6 +435,6 @@
 <footer>
   <p>Nightkeel is an unaudited prototype under the MIT licence, built with AI assistance. NEAR Intents provides the confidential balance. It has not endorsed Nightkeel and gives no support for it. Automatic loan repayment existed before, for example in <a href="https://github.com/RaYYeR220/ballast">Ballast</a> on BNB Chain. On the public site the drill reads status from nightkeel-button.nightkeel.workers.dev, which sees your IP address. Only a request can start a visitor drill. Set in Alegreya Sans, under the <a href="fonts/OFL.txt">SIL Open Font License</a>.</p>
 </footer>
-<noscript><p class="noscript">The drawings, simulator and replay need JavaScript. The texts and the chart of the real loans do not.</p></noscript>
+<noscript><p class="noscript">The public drill, drawings, simulator and replay need JavaScript. The texts and the chart of the real loans do not.</p></noscript>
 </body>
 </html>

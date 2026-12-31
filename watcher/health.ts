@@ -183,10 +183,11 @@ export class LoanWatcher {
     this.#save({ state: "READY", swap: undefined });
   }
 
-  // `available` is a fresh reading of what this route can spend now, in USDT: the Agent's spendable balance, or the
-  // wallet's ZEC through reserveValue(). `fee` is the previewed cost of a withdrawal. Pass 0 when the balance, less
-  // the fee and 1%, is below the route's minimum.
-  observe(a: Snapshot, b: Snapshot, now: number, available: bigint, fee = 0n): Hold | Act {
+  // `available` is a fresh reading of what this route can spend now, in USDT: the Agent's spendable balance, or less if a
+  // limit lets less of it out, or the wallet's ZEC through reserveValue(). `fee` is the previewed cost of a withdrawal.
+  // `held` is the whole balance: only when that is empty does a swap help. Pass 0 for both when the balance, less the fee
+  // and 1%, is below the route's minimum.
+  observe(a: Snapshot, b: Snapshot, now: number, available: bigint, fee = 0n, held = available): Hold | Act {
     if (available < 0n || fee < 0n) throw Error("Invalid balance or fee");
     if (this.#saved.frozen) return hold("FROZEN");
     if (this.#saved.state !== "READY") return hold(this.#saved.state);
@@ -213,9 +214,9 @@ export class LoanWatcher {
     const lowest = health(low);
     // Keep 1% for a live quote that costs more than the preview. Under 1% of the debt a payout is not worth the time it
     // takes, so the remainder of a spent reserve counts as empty if every node that shows a debt agrees.
-    const net = available * 100n / 101n - fee;
-    const empty = [a, b].every(({ debt }) => debt === 0n || net * 100n < debt);
-    if (this.route === "warm" && empty && lowest * 100n <= WAD * this.policy.prepare) {
+    const net = (amount: bigint) => amount * 100n / 101n - fee;
+    const empty = (amount: bigint) => [a, b].every(({ debt }) => debt === 0n || net(amount) * 100n < debt);
+    if (this.route === "warm" && empty(held) && lowest * 100n <= WAD * this.policy.prepare) {
       this.#save({ ...seen, state: "PREPARING", swap: key });
       return { kind: "prepare", key };
     }
@@ -225,9 +226,9 @@ export class LoanWatcher {
     if (health(high) * 10_000n > lowest * 10_050n && (since < 0 || since > 15_000)) {
       return wait("confirm lower health on next block", now);
     }
-    if (empty) return wait("reserve does not cover a payment");
+    if (empty(available)) return wait("reserve does not cover a payment");
 
-    const amount = sizeRescue(low.weighted, low.debt, net, this.policy.target);
+    const amount = sizeRescue(low.weighted, low.debt, net(available), this.policy.target);
     const order: Order = Object.freeze({
       key,
       amount,

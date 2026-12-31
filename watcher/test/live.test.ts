@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { entry } from "../../tools/rescue-record.mjs";
-import { type Policy, type Saved, WAD } from "../health.ts";
+import { type Policy, type Saved, sizeRescue, WAD } from "../health.ts";
 import {
   check,
   connect,
@@ -509,12 +509,24 @@ test("the check sends nothing, passes a ready account and names what is wrong wi
     [
       (w) => w.near.policy.limits = { per_transaction: { [USDT]: (3n * WAD).toString() } },
       4,
-      /transaction_limit/,
+      /^the protection can order only a part of 3\.0522 USDT now \(policy_denied\); 2\.9\d+ USDT, fee/,
+    ],
+    [
+      (w) => w.near.policy.limits = { daily: { [USDT]: (WAD / 10n).toString() } },
+      4,
+      /^the protection cannot order now \(policy_denied\)$/,
+    ],
+    [(w) => w.near.policy.max_actions_per_hour = 0, 4, /^the protection cannot order now \(policy_denied\)$/],
+    [
+      (w) => w.near.policy.max_actions_per_hour = 0,
+      5,
+      /^a limit refuses even 0\.1 USDT now, so this cannot be seen$/,
     ],
     [(w) => where(w).list = [], 4, /policy_destination_denied/],
+    [(w) => w.near.policy.owner_approval = true, 4, /^owner_approval; 3\.0522 USDT, fee/],
     [(w) => where(w).list.push({ ...where(w).list[0], address: HOME }), 3, /money could also go to 0x4e4e/],
     [(w) => where(w).list.push({ ...where(w).list[0], address: HOME }), 5, /the watcher could pay it/],
-    [(w) => w.near.minimum = 5n * WAD, 5, /^NEAR has no route for 1 USDT$/],
+    [(w) => w.near.minimum = 5n * WAD, 5, /^NEAR has no route for 0\.1 USDT$/],
     [(w) => w.views[1].down = true, 2, /no answer/],
   ];
   for (const [spoil, at, reason] of wrong) {
@@ -578,7 +590,7 @@ test("refused orders are spaced out and ask for the fee again", async () => {
   await step(life.wiring, life.run); // the first order leaves at once
   assert.equal(posts(), 1);
   await until(world, life, () => world.chain.debt < 10n * WAD && !life.run.watcher.pending());
-  assert.equal(previews(), 1); // one preview served the whole rescue
+  assert.equal(previews(), 2); // one served the whole rescue. The next followed at once, because the payout counts at NEAR
 
   const refused = healthy();
   const other = boot(refused, folder(), true, demo);
@@ -594,6 +606,446 @@ test("refused orders are spaced out and ask for the fee again", async () => {
   assert.equal(other.run.patience(), 0);
   life.store.close();
   other.store.close();
+});
+
+// --- The owner's limits ---
+
+const usd = (amount: number) => BigInt(Math.round(amount * 1e6)) * WAD / 1_000_000n;
+const standard = parsePolicy();
+// A loan of `debt` USDT at health 2.65, with NEAR armed as `owner.ts arm` does it, and earlier payouts that count today.
+function armed({ debt = 6.93, balance = 7, spent = [] as [number, number][], documented = false } = {}) {
+  const world = new World();
+  Object.assign(world.chain, { debt: usd(debt), weighted: usd(debt * 2.65) });
+  const cap = { [USDT]: usd(5.1).toString() };
+  Object.assign(world.near.policy, { limits: { per_transaction: cap, daily: cap }, max_actions_per_hour: 2 });
+  Object.assign(world.near, { usdt: usd(balance), fee: usd(0.02), documented });
+  for (const [ceiling, hours] of spent) {
+    const at = world.time - hours * 3_600_000;
+    const body = JSON.stringify({ asset: USDT, amount_out: "1", max_amount_in: String(usd(ceiling)) });
+    const id = "op_" + String(world.near.operations.length).padStart(43, "9");
+    world.near.operations.push({
+      ...{ id, key: id, kind: "withdraw", grant: "x" },
+      body,
+      status: "SUCCESS",
+      at,
+      due: at,
+    });
+  }
+  void world.sleep(4500);
+  return world;
+}
+const fall = (world: World, health: number) => {
+  world.chain.weighted = world.chain.debt * usd(health) / WAD;
+  return world.sleep(4500);
+};
+// What the rule wants for the loan as it is now.
+const wanted = ({ chain: { weighted, debt } }: World) => sizeRescue(weighted, debt, debt, 125n);
+const asks = (world: World, live: boolean) =>
+  world.near.requests.filter((r) => r.body?.asset && r.live === live);
+const ordered = (world: World) =>
+  asks(world, true).map((
+    { body },
+  ) => [BigInt(body!.amount_out as string), BigInt(body!.max_amount_in as string)]);
+
+test("a reserve above the owner's limits protects like any other, however NEAR answers a preview", async () => {
+  for (const documented of [false, true]) {
+    for (const balance of [1.3, 4.9, 5.1, 7, 9.9, 200]) {
+      const world = armed({ balance, documented });
+      const name = `${balance} USDT, ${documented ? "warnings" : "refusals"}`;
+      assert.deepEqual(
+        (await check(wire(world, standard, null).wiring, standard)).filter(({ ok }) => !ok),
+        [],
+        name,
+      );
+      world.near.requests = [];
+      const life = boot(world, folder(), true, standard);
+      for (let i = 0; i < 20; i++) await world.sleep(await step(life.wiring, life.run));
+      const [calm, ...more] = asks(world, false);
+      // One question in calm times. It covers every order up to health 1.00, and not the whole balance.
+      assert.equal(more.length, 0, name);
+      const most = (usd(6.93) - usd(6.93) * 9440n / 12_500n + usd(0.05)) * 102n / 100n;
+      assert.equal(BigInt(calm.body!.max_amount_in as string), balance === 1.3 ? usd(1.3) : most, name);
+      await fall(world, 1.1);
+      const want = wanted(world);
+      await until(world, life, () => world.chain.debt < usd(6.93));
+      assert.deepEqual(ordered(world), [[want, (want + usd(0.02)) * 101n / 100n]], name);
+      settledOnce(world, want, name);
+      life.store.close();
+    }
+  }
+});
+
+test("a fall that needs more than the day still allows gets that, then nothing, and all of it a day later", async () => {
+  for (const documented of [false, true]) {
+    // 3.14 of the 5.1 USDT are used. This loan wants 2.09 with its ceiling.
+    const world = armed({ debt: 10, balance: 9.9, spent: [[3.14, 4]], documented });
+    world.near.zec = 30_000_000n;
+    world.near.policy.actions = ["swap", "withdraw"];
+    const life = boot(world, folder(), true, standard);
+    const go = async (minutes: number) => {
+      for (let i = 0; i < minutes; i++) {
+        await world.sleep(await step(life.wiring, life.run).catch(() => 1000));
+        await world.sleep(60_000);
+      }
+    };
+    await go(3);
+    await fall(world, 1.05);
+    const want = wanted(world);
+    await until(world, life, () => world.chain.debt < usd(10));
+    const [[amount, ceiling]] = ordered(world);
+    assert.ok(amount < want && ceiling <= usd(1.96) && ceiling > usd(1.96 - 0.11), String(ceiling));
+    assert.equal(world.chain.debt, usd(10) - amount);
+
+    // The next fall on the same day: NEAR has nothing left, says so, and gets no order that it would turn down.
+    await fall(world, 1.05);
+    const [before, start] = [asks(world, false).length, world.time];
+    await go(19 * 60);
+    assert.equal(ordered(world).length, 1);
+    const last = life.events.findLast(({ event }) => event === "preview refused")!;
+    assert.deepEqual([last.passes, last.reason], ["0", [
+      documented ? "policy_limit_exceeded" : "policy_denied",
+    ]]);
+    assert.equal(world.near.sent("swap").length, 0); // the reserve is held back and not empty, so no ZEC is sold for it
+    assert.equal(life.run.watcher.saved.state, "READY");
+    // These questions leave room in the wallet's 1,000 operations a day.
+    const daily = (asks(world, false).length - before) * 86_400_000 / (world.time - start);
+    assert.ok(daily > 200 && daily < 600, String(daily));
+    // A day after the end of the first payout its share is free again, and the watcher finds that by itself.
+    await go(70);
+    assert.equal(ordered(world).length, 2);
+    const freed = world.near.operations[0].due + 86_400_000;
+    const { at } = world.near.sent("withdraw").at(-1)!;
+    assert.ok(at >= freed && at < freed + 7 * 60_000, String(at - freed));
+    assert.ok(world.near.operations.every(({ error }) => !error));
+    assert.ok(!life.events.some(({ event }) => event === "refused"));
+    life.store.close();
+  }
+});
+
+test("whatever the limits, the reserve and the loan are, an order takes what the rule wants or what NEAR still lets out", async () => {
+  let seed = 5;
+  const random = (below: number) => (seed = seed * 48_271 % 2_147_483_647) % below;
+  const seen = { full: 0, part: 0, none: 0, small: 0, orders: 0, most: 0 };
+  for (let round = 0; round < 400; round++) {
+    const debt = [1.2, 6.93, 40, 3000][random(4)] * (1 + random(100) / 100);
+    const world = armed({ debt, balance: debt * random(120) / 100, documented: random(2) === 0 });
+    const { near } = world;
+    const cap = (part: number) => ({ [USDT]: String(usd(debt * part / 100)) });
+    near.policy.limits = {
+      per_transaction: cap(1 + random(60)),
+      hourly: cap(1 + random(90)),
+      daily: cap(1 + random(90)),
+    };
+    near.fee = usd([0.01, 0.02, 0.09][random(3)]);
+    near.minimum = usd([0, 0.05, 0.3][random(3)]);
+    const { per_transaction, hourly, daily } = near.policy.limits as Record<string, Record<string, string>>;
+    const free = [per_transaction, hourly, daily].map((c) => BigInt(c[USDT])).reduce((a, b) => a < b ? a : b);
+    const room = free < near.usdt ? free : near.usdt;
+    const life = boot(world, folder(), true, standard);
+    if (random(2) === 0) await step(life.wiring, life.run); // calm before the fall, or a start in the middle of it
+    await fall(world, 0.8 + random(34) / 100);
+    const want = wanted(world);
+    const [loan, balance] = [await life.wiring.chain.loan(), near.usdt];
+    const { able, available, need } = await life.wiring.budget(loan, balance);
+    await step(life.wiring, life.run);
+    const name = `round ${round}: ${able}, debt ${debt}, room ${room}, want ${want}`;
+    const previews = asks(world, false).length;
+    seen.most = Math.max(seen.most, previews);
+    assert.ok(near.operations.every(({ error }) => !error) && asks(world, true).length <= 1, name);
+    assert.ok(available <= room, name);
+    assert.equal(need, able === "none" && need === 0n ? 0n : want, name);
+    // What could be ordered at all, to within 1% of the debt, for which no further question is asked, and with its headroom.
+    // As long as NEAR has not named its fee, 5 cents are kept for it.
+    const fee = near.fee > usd(0.05) ? near.fee : usd(0.05);
+    const possible = room * 100n / 103n - fee - usd(debt) / 100n;
+    const [order] = ordered(world);
+    if (order) {
+      seen.orders++;
+      assert.ok(order[1] <= room && order[0] <= want && order[0] >= near.minimum, name);
+      assert.ok(order[0] === want || order[0] >= possible, `${name}, ordered ${order[0]}`);
+      // A fee above the guess costs the first answer a little, and the second look has it right.
+      if (near.fee < fee) assert.equal(able, order[0] === want ? "full" : "part", name);
+    } else {
+      // For a loan whose payout at the trigger is below the route's minimum, the reserve counts as empty.
+      const small = sizeRescue(usd(debt) * 115n / 100n, usd(debt), usd(debt), 125n) < near.minimum;
+      assert.ok(possible < usd(debt) / 100n || possible < 2n * near.minimum || small, name);
+      assert.equal(able, "none", name);
+      if (small) seen.small++;
+    }
+    seen[able]++;
+    life.store.close();
+  }
+  assert.ok(Object.values(seen).every((count) => count > 10) && seen.most <= 14, JSON.stringify(seen));
+});
+
+test("without an answer to its preview the watcher still orders in a fall, and the check says that it cannot promise to", async () => {
+  const lost = () => Promise.reject(new TypeError("fetch failed"));
+  const says = (status: number, body: unknown) => () => Promise.resolve(Response.json(body, { status }));
+  const failed = (code: string) => ({ errors: [{ code }] });
+  const cases: [() => Promise<Response>, RegExp][] = [
+    [lost, /NEAR did not answer/],
+    [says(500, failed("internal_error")), /internal_error/],
+    [says(409, failed("a_code_of_next_year")), /a_code_of_next_year/],
+    [says(409, failed("route_unavailable")), /route_unavailable/],
+    [says(200, { dry: true, quote: {} }), /invalid amount/],
+    [says(200, "<html>"), /HTTP 200/],
+  ];
+  for (const [answer, reason] of cases) {
+    const world = armed();
+    const { http } = world.near;
+    world.near.http = (input, init) =>
+      init?.body && JSON.parse(String(init.body)).dry ? answer() : http(input, init);
+    const line = (await check(wire(world, standard, null).wiring, standard))[4];
+    assert.deepEqual([line.ok, reason.test(line.detail)], [false, true], line.detail);
+    assert.match(line.detail, /^the protection cannot order now \(/);
+    const life = boot(world, folder(), true, standard);
+    await step(life.wiring, life.run);
+    await fall(world, 1.1);
+    const want = wanted(world);
+    await until(world, life, () => world.chain.debt < usd(6.93));
+    assert.deepEqual(ordered(world), [[want, (want + usd(0.05)) * 101n / 100n]], String(reason));
+    life.store.close();
+  }
+  // A yes counts until the next question. If that gets no answer, nobody can promise a rescue until one does.
+  for (const [answer, minutes] of [[lost, 0.5], [says(409, failed("wallet_frozen")), 5]] as const) {
+    const world = armed();
+    const { http } = world.near;
+    const { wiring } = wire(world, standard);
+    const able = async () => (await wiring.budget(await wiring.chain.loan(), world.near.usdt)).able;
+    assert.equal(await able(), "full");
+    world.near.http = (input, init) => init?.body ? answer() : http(input, init);
+    await world.sleep(599_000);
+    assert.equal(await able(), "full");
+    await world.sleep(2000);
+    assert.equal(await able(), "none");
+    world.near.http = http;
+    await world.sleep(minutes * 60_000 - 1000);
+    assert.equal(await able(), "none");
+    await world.sleep(2000);
+    assert.equal(await able(), "full");
+  }
+});
+
+test("after a large payout the account is still ready, and asking what is left of its day costs little", async () => {
+  for (const documented of [false, true]) {
+    const world = armed({ spent: [[3.1416, 4], [0.1, 5]], documented }); // 1.86 of the 5.1 USDT are left, and 7 are there
+    const lines = await check(wire(world, standard, null).wiring, standard);
+    assert.deepEqual(lines.filter(({ ok }) => !ok), []);
+    assert.match(lines[4].detail, /^0\.9114 USDT, fee 0\.0200 USDT, at most 0\.9407 USDT of 7\.0000 USDT$/);
+    // With less than the rule wants at its trigger, NEAR is asked up to nine times, and then not for twenty minutes.
+    const late = armed({ spent: [[4.6, 4]], documented });
+    const { wiring } = wire(late, standard);
+    const loan = await wiring.chain.loan();
+    for (let minute = 0; minute < 1200; minute++) {
+      const { able, available } = await wiring.budget(loan, late.near.usdt);
+      assert.ok(able === "part" && available <= usd(0.5) && available > usd(0.42), `${able}, ${available}`);
+      late.time += 60_000;
+    }
+    assert.ok(asks(late, false).length <= 60 * 9, String(asks(late, false).length));
+  }
+});
+
+test("a no that NEAR has given stands while it is silent afterwards", async () => {
+  for (const [spent, able] of [[4.6, "part"], [5.09, "none"]] as const) {
+    const world = armed({ spent: [[spent, 1]] });
+    const { wiring } = wire(world, standard);
+    const ask = async () => await wiring.budget(await wiring.chain.loan(), world.near.usdt);
+    const first = await ask();
+    assert.equal(first.able, able);
+    const { http } = world.near;
+    world.near.http = (input, init) => init?.body ? Promise.reject(new TypeError("x")) : http(input, init);
+    for (let i = 0; i < 3; i++) {
+      await world.sleep(21 * 60_000);
+      const { able, available } = await ask();
+      assert.deepEqual([able, available], [first.able, first.available]);
+    }
+  }
+});
+
+test("NEAR falls silent in the middle of the questions: what it has agreed to so far is ordered, and no more", async () => {
+  for (const [answers, passes] of [[1, 0], [3, 1.02]] as const) {
+    const world = armed({ debt: 10, spent: [[3.14, 4]] });
+    const { http } = world.near;
+    let heard = 0;
+    world.near.http = (input, init) =>
+      init?.body && JSON.parse(String(init.body)).dry && ++heard > answers
+        ? Promise.reject(new TypeError("fetch failed"))
+        : http(input, init);
+    const life = boot(world, folder(), true, standard);
+    await fall(world, 1.05);
+    await step(life.wiring, life.run);
+    assert.equal(ordered(world).length, passes > 0 ? 1 : 0);
+    if (passes > 0) assert.ok(ordered(world)[0][1] <= usd(1.96) && ordered(world)[0][1] > usd(passes));
+    world.near.http = http;
+    await until(world, life, () => world.chain.debt < usd(9));
+    assert.ok(world.near.operations.every(({ error }) => !error));
+    life.store.close();
+  }
+});
+
+// The day is partly used, so that NEAR says no to the most that this loan can want, and yes to all that it wants now.
+const partly = () => armed({ debt: 10, spent: [[2.9, 4]] });
+// From the `nth` question of each look on, NEAR gives this answer.
+function spoil(world: World, nth: number, answer: () => Promise<Response>) {
+  const { http } = world.near;
+  let [asked, last] = [0, 0];
+  world.near.http = (input, init) => {
+    if (!init?.body || !JSON.parse(String(init.body)).dry) return http(input, init);
+    asked = world.time === last ? asked + 1 : 1;
+    last = world.time;
+    return asked < nth ? http(input, init) : answer();
+  };
+}
+
+test("after a no to the most, an unclear word about less ends in an order that is worth its place in the hour", async () => {
+  const lost = () => Promise.reject(new TypeError("fetch failed"));
+  const says = (code: string) => () =>
+    Promise.resolve(Response.json({ errors: [{ code }] }, { status: 409 }));
+  const cases: [string, number, () => Promise<Response>, number, number][] = [
+    ["an answer that says nothing about the order", 2, says("route_unavailable"), 0, 5],
+    ["too many questions at once", 3, says("provider_rate_limited"), 0, 5],
+    ["silence", 2, lost, 85, 110], // NEAR may not hear the order either, so this has to come three times
+    ["silence after a yes to a few cents", 3, lost, 85, 110],
+    ["silence after a yes to more than half", 4, lost, 0, 5],
+  ];
+  for (const [name, nth, answer, from, to] of cases) {
+    const world = partly();
+    spoil(world, nth, answer);
+    const life = boot(world, folder(), true, standard);
+    await fall(world, 1.05);
+    const begun = world.time;
+    await until(world, life, () => ordered(world).length === 1);
+    const waited = (world.time - begun) / 1000;
+    assert.ok(waited >= from && waited <= to, `${name}: ${waited} s`);
+    await until(world, life, () => world.chain.debt < usd(10));
+    const [[amount, ceiling]] = ordered(world);
+    assert.ok(amount > usd(1.1) && ceiling <= usd(2.2), `${name}: ${amount}`);
+    assert.ok(world.near.operations.every(({ error }) => !error), name);
+    life.store.close();
+  }
+});
+
+test("NEAR's word stays its word, a guess stays a guess, and a day without answers leaves the wallet its orders", async () => {
+  const lost = () => Promise.reject(new TypeError("fetch failed"));
+  const world = partly();
+  spoil(world, 2, lost);
+  const { wiring } = wire(world, standard);
+  const loan = await wiring.chain.loan();
+  const seen = new Set<string>();
+  for (let i = 0; i < 6840; i++) { // 19 hours, and after 20 the day's first payout is free again
+    const { able, available, payout } = await wiring.budget(loan, world.near.usdt);
+    seen.add(`${able} ${available > 0n} ${payout > 0n}`);
+    if (i === 0) assert.equal(available, 0n); // a lost answer holds the order back for half a minute
+    world.time += 10_000;
+  }
+  assert.deepEqual([...seen], ["none false false", "none true true"]); // ordered as a test, and promised to nobody
+  const daily = asks(world, false).length * 24 / 19;
+  assert.ok(daily > 200 && daily < 620, String(daily));
+  // NEAR falls silent altogether. A guess does not become a promise by that.
+  spoil(world, 1, lost);
+  world.time += 300_000;
+  assert.equal((await wiring.budget(loan, world.near.usdt)).able, "none");
+
+  // What it has agreed to before it falls silent is a promise, for as much as that is.
+  const other = partly();
+  const real = other.near.http;
+  const { wiring: second } = wire(other, standard);
+  const ask = async (minutes: number) => {
+    other.time += minutes * 60_000;
+    const { able, available } = await second.budget(loan, other.near.usdt);
+    return [able, available > 0n];
+  };
+  spoil(other, 4, lost);
+  assert.notEqual((await ask(0))[0], "none");
+  // After an answer to everything the count starts again: two lost ones hold the order back, and the third does not.
+  other.near.http = real;
+  assert.deepEqual(await ask(5), ["full", true]);
+  spoil(other, 2, lost);
+  const [held, tested] = [["none", false], ["none", true]];
+  assert.deepEqual([await ask(21), await ask(1), await ask(2)], [held, held, tested]);
+});
+
+test("a price that rises with every question ends the questions, and a normal one brings the protection back", async () => {
+  const world = armed();
+  const { wiring } = wire(world, standard);
+  const { http } = world.near;
+  let [asked, price] = [0, 2];
+  world.near.http = (input, init) => {
+    if (init?.body) {
+      if (++asked > 50) throw new TypeError("this would go on");
+      world.near.fee = usd(price += 0.05);
+    }
+    return http(input, init);
+  };
+  const able = async () => (await wiring.budget(await wiring.chain.loan(), world.near.usdt)).able;
+  assert.deepEqual([await able(), asked], ["none", 3]);
+  world.near.http = http;
+  world.near.fee = usd(0.02);
+  await world.sleep(601_000);
+  assert.equal(await able(), "full");
+});
+
+test("slow answers and a loan that sinks on hold an order up for one look at most", async () => {
+  // Seven questions of four seconds each make the reading too old. The next look has the answers already.
+  const world = armed({ debt: 10, spent: [[3.14, 4]] });
+  const slow = (pause: number, then: typeof fetch): typeof fetch => async (input, init) => {
+    if (init?.body && JSON.parse(String(init.body)).dry) await world.sleep(pause);
+    return await then(input, init);
+  };
+  world.near.http = slow(4000, world.near.http);
+  const life = boot(world, folder(), true, standard);
+  await fall(world, 1.05);
+  const begun = world.time;
+  await until(world, life, () => ordered(world).length === 1);
+  assert.ok(world.time - begun < 45_000, String(world.time - begun));
+  life.store.close();
+
+  // Each preview hangs for half a minute, and BNB falls by 3% in that time. The rule wants more with every look.
+  const sinking = armed();
+  const other = boot(sinking, folder(), true, standard);
+  await step(other.wiring, other.run);
+  sinking.near.http = ((real) => async (input, init) => {
+    if (!init?.body || !JSON.parse(String(init.body)).dry) return await real(input, init);
+    sinking.chain.weighted = sinking.chain.weighted * 97n / 100n;
+    await sinking.sleep(30_000);
+    throw new TypeError("timed out");
+  })(sinking.near.http);
+  await fall(sinking, 0.98);
+  const fell = sinking.time;
+  await until(sinking, other, () => ordered(sinking).length === 1);
+  assert.ok(sinking.time - fell < 45_000, String(sinking.time - fell));
+  other.store.close();
+});
+
+test("more debt or a refill is asked about at once, and a clock that was wrong keeps no answer alive", async () => {
+  const world = armed({ balance: 0.5 });
+  const { wiring } = wire(world, standard);
+  const now = async () => {
+    await world.sleep(3000);
+    const { able, need, payout } = await wiring.budget(await wiring.chain.loan(), world.near.usdt);
+    return [able, need > payout, asks(world, false).length];
+  };
+  assert.deepEqual(await now(), ["part", true, 1]); // the reserve is too small, and NEAR has nothing against it
+  world.near.usdt = usd(4.5);
+  assert.deepEqual(await now(), ["full", false, 2]);
+  world.chain.debt *= 2n;
+  world.chain.weighted *= 2n;
+  assert.deepEqual(await now(), ["full", false, 3]);
+  world.chain.debt += usd(0.001); // the interest of some days
+  assert.deepEqual(await now(), ["full", false, 3]);
+  // An answer from a clock an hour ahead.
+  world.time += 3_600_000;
+  assert.deepEqual(await now(), ["full", false, 4]);
+  world.time -= 3_600_000;
+  world.chain.blocks.length = 0;
+  world.chain.mine(world.time);
+  await world.sleep(4500);
+  assert.deepEqual(await now(), ["full", false, 5]);
+  // A new run asks again, because another wiring may have paid something in between.
+  const store = new Store(folder(), BOX, "warm", { create: true, sync: false });
+  wiring.start(store);
+  assert.deepEqual([await now(), await now()], [["full", false, 6], ["full", false, 6]]);
+  store.close();
 });
 
 test("an empty reserve without ZEC keeps the watcher looking, so late money still pays", async () => {

@@ -1616,6 +1616,9 @@ main > .minute + section {
 .drill .quiet {
   color: #374f59;
 }
+.drill code {
+  white-space: normal;
+}
 .drill details {
   margin-top: 0.375rem;
   border-top: 1px solid var(--shoal);

@@ -103,6 +103,7 @@ const refusals = new Set([
   "request_failed",
 ]);
 
+export type Preview = { fee: bigint; minimum: bigint; warnings: string[]; against: string[] };
 export type Json = Record<string, unknown>;
 type Reply = { status: number; body: Json };
 
@@ -122,6 +123,7 @@ export function failure({ status, body }: Reply) {
     code: typeof error.code === "string" ? error.code : "HTTP " + status,
     retryable: meta.retryable === true,
     minimum: meta.min_amount,
+    quoted: meta.quoted_amount_in,
     availableAt: meta.available_at,
   };
 }
@@ -264,9 +266,10 @@ export function nearAgent({ agentId, apiKey, grant, approved = false, http = fet
       };
     },
 
-    // The cost of this payout now, and the least the route takes. Nothing moves, but each preview counts as one of the
-    // wallet's 1,000 custody operations a day. The order needs no key of its own.
-    async preview(order: Order): Promise<{ fee: bigint; minimum: bigint; warnings: string[] }> {
+    // The cost of this payout now, and the least the route takes. `against` is why NEAR would turn the order itself down.
+    // Nothing moves, but each preview counts as one of the wallet's 1,000 custody operations a day. The order needs no key
+    // of its own.
+    async preview(order: Order): Promise<Preview> {
       const body = JSON.stringify({ ...withdrawal(order), dry: true });
       const reply = await ask(account + "/withdraw", { body, key: "preview-" + randomUUID(), grant });
       if (reply.status === 200 && reply.body.dry === true) {
@@ -275,11 +278,23 @@ export function nearAgent({ agentId, apiKey, grant, approved = false, http = fet
         if (received < order.amount || paid < received) throw Error("NEAR previewed another payout");
         const warnings = list(reply.body.warnings).map((w) => String(w.code));
         if (reply.body.owner_approval !== false) warnings.push("owner_approval");
-        return { fee: paid - received, minimum: 0n, warnings };
+        // Only what NEAR documents as a refusal. About a code that is not known here, the order itself has to decide.
+        const against = warnings.filter((code) =>
+          /^(policy|spend|approval)_|^insufficient_balance$|^provider_would_refuse$/.test(code)
+        );
+        return { fee: paid - received, minimum: 0n, warnings, against };
       }
-      const { code, minimum } = failure(reply);
-      if (code !== "amount_too_low") throw Error("NEAR: " + code);
-      return { fee: 0n, minimum: minimum ? units(minimum) : order.amount + 1n, warnings: [code] };
+      const { code, minimum, quoted } = failure(reply);
+      const [warnings, none] = [[code], { fee: 0n, minimum: 0n }];
+      // For an order that breaks the owner's rules NEAR documents a preview with a warning. Its live service refuses one
+      // above a limit instead, with 409 policy_denied (31 December 2026). Both say the same about the order, so both read
+      // the same here. Only the owner's rules are meant: a rate limit with a new name says nothing about the order.
+      const rules = /^(policy|spend)_(\w+_)?(denied|exceeded)$/;
+      if (rules.test(code)) return { ...none, warnings, against: warnings };
+      const price = code === "above_max_amount_in" && quoted ? units(quoted) - order.amount : 0n;
+      if (price > 0n) return { ...none, fee: price, warnings, against: [] };
+      if (code !== "amount_too_low") throw new (refusals.has(code) ? Refused : Error)("NEAR: " + code);
+      return { ...none, minimum: minimum ? units(minimum) : order.amount + 1n, warnings, against: [] };
     },
 
     // All the ZEC there is, held to a fresh quote. `Refused` if there is nothing to swap or no fair price, so that the

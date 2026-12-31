@@ -459,6 +459,7 @@ export class NearDouble {
   signatures: Signature[] = [];
   revision = 1;
   hidden = false; // whether a lookup by key shows nothing, as while a request is still being admitted
+  documented = false; // whether a preview over a limit gets the warning that NEAR documents, and not what it really answered
   cooldown = 600_000; // before the rules can change again, and before a second unfreeze
   logged = 60_000; // from the transfer to the receipt
   policyAt = -Infinity; // when the rules were last changed
@@ -663,21 +664,32 @@ export class NearDouble {
   #refusals(kind: string, body: Json, paid: bigint): string[] {
     const { actions, destinations, limits, max_actions_per_hour } = this.policy;
     const { list } = destinations as { list: Json[] };
-    const { per_transaction = {}, daily = {} } = limits as Record<string, Record<string, string>>;
-    const within = (ms: number) => this.sent(kind).filter((o) => this.#now() - o.at < ms);
-    const spent = within(86_400_000).reduce((sum, { body }) => {
-      const { max_amount_in, amount } = JSON.parse(body);
-      return sum + BigInt(max_amount_in ?? amount);
-    }, 0n);
+    const { per_transaction = {}, hourly = {}, daily = {} } = limits as Record<
+      string,
+      Record<string, string>
+    >;
+    const [hour, day] = [3_600_000, 86_400_000];
+    // An open payout counts, and one that is done for the whole hour or day after its end. One that never ran does not.
+    const ended = ({ status, at, due }: Operation) =>
+      status === "PROCESSING" ? this.#now() : Number.isFinite(due) ? Math.max(at, due) : at;
+    const within = (ms: number) =>
+      this.sent(kind).filter((o) => o.dispatched !== false && this.#now() - ended(o) < ms);
+    const spent = (ms: number) =>
+      within(ms).reduce((sum, { body }) => {
+        const { max_amount_in, amount } = JSON.parse(body);
+        return sum + BigInt(max_amount_in ?? amount);
+      }, 0n);
     const asset = (kind === "swap" ? body.origin_asset : body.asset) as string;
+    const over = (limit: string | undefined, ms: number) =>
+      limit !== undefined && spent(ms) + paid > BigInt(limit);
     const found = [
       (actions as string[]).includes(kind) ? "" : "policy_action_denied",
       kind === "swap" || list.some((d) => d.chain === body.chain && d.address === body.recipient)
         ? ""
         : "policy_destination_denied",
       paid > BigInt(per_transaction[asset] ?? paid) ? "policy_transaction_limit_exceeded" : "",
-      spent + paid > BigInt(daily[asset] ?? spent + paid) ? "policy_limit_exceeded" : "",
-      within(3_600_000).length >= ((max_actions_per_hour ?? Infinity) as number)
+      over(hourly[asset], hour) || over(daily[asset], day) ? "policy_limit_exceeded" : "",
+      within(hour).length >= ((max_actions_per_hour ?? Infinity) as number)
         ? "policy_action_limit_exceeded"
         : "",
     ];
@@ -907,14 +919,29 @@ export class NearDouble {
       this.unfrozenAt = this.#now();
     }
   }
+  // NEAR documents that the owner's rules never refuse a preview and only warn, with the code of the order. On 31 December 2026
+  // its live service did something else: a ceiling above what was left of the day got 409 policy_denied and no quote, because the
+  // wallet behind the service had looked at the preview too. That wallet also keeps the limit for one payment and those for an
+  // hour, and it judges the price, so they are taken to act alike. Where money may go is a rule of the service itself, and that
+  // stayed a warning.
   #preview(body: Json) {
     const amount = BigInt(body.amount_out as string);
+    const paid = BigInt(body.max_amount_in as string);
+    const warnings = this.#refusals("withdraw", body, paid);
+    if (!this.documented && warnings.some((code) => code.endsWith("limit_exceeded"))) {
+      throw this.#error(409, "policy_denied", { retryable: false });
+    }
     if (amount < this.minimum) {
       throw this.#error(409, "amount_too_low", { retryable: false, min_amount: this.minimum.toString() });
     }
-    const paid = BigInt(body.max_amount_in as string);
-    const warnings = this.#refusals("withdraw", body, paid);
     if (this.usdt < paid) warnings.push("insufficient_balance");
+    if (amount + this.fee > paid) {
+      const quoted_amount_in = (amount + this.fee).toString();
+      if (!this.documented) {
+        throw this.#error(409, "above_max_amount_in", { retryable: false, quoted_amount_in });
+      }
+      warnings.push("above_max_amount_in");
+    }
     const quote = { amount_in: (amount + this.fee).toString(), amount_out: amount.toString() };
     const owner_approval = this.policy.owner_approval;
     const spend = { amount_usd: null, budget };

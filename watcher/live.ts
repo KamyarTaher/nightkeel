@@ -23,12 +23,14 @@ import {
   castSigner,
   checkFactory,
   factoryCode,
+  least,
+  most,
   node,
   type Rpc,
   type Signer,
 } from "./bnb.ts";
 import { LoanWatcher, type Policy, sizeRescue, type Snapshot, STANDARD } from "./health.ts";
-import { grantSigner, type Log, nearAgent } from "./near.ts";
+import { grantSigner, type Log, nearAgent, type Preview } from "./near.ts";
 import type { Clock } from "./oneclick.ts";
 import { Store } from "./store.ts";
 import { advance, type Agent, Refused } from "./worker.ts";
@@ -87,6 +89,25 @@ export type Outside = {
   build: { factory: Build; box: Build };
 };
 
+// What the rule can do with the reserve now. `available` is what one order may take, and `held` all there is. `payout` is
+// what it would order as the loan is now, or at its trigger if the loan is better than that. `need` is what it wants for
+// that, and `able` whether all of it could be ordered, a part or nothing, as far as NEAR has agreed.
+export type Budget = {
+  available: bigint;
+  held: bigint;
+  fee: bigint;
+  payout: bigint;
+  need: bigint;
+  able: "full" | "part" | "none";
+  warnings: string[];
+  refusal: string[]; // why not more
+};
+const nothing: Budget = Object.freeze({
+  ...{ available: 0n, held: 0n, fee: 0n, payout: 0n, need: 0n },
+  ...{ able: "none" as const, warnings: [], refusal: [] },
+});
+const FEE = 5n * 10n ** 16n; // 0.05 USDT, until NEAR has named its own. In December 2026 that was 1 to 2 cents
+
 // The adapters for one loan, and the watcher once it has a store. `approved` is the box that may be paid.
 export function connect(config: Settings, outside: Outside, policy: Policy, approved?: string) {
   const { http, nodes, signer, clock, log } = outside;
@@ -116,34 +137,95 @@ export function connect(config: Settings, outside: Outside, policy: Policy, appr
     log,
   });
 
-  // What the balance can pay for. NEAR's fee and the least its route takes come from a preview. It is kept for ten
-  // minutes, because each one counts as one of the wallet's 1,000 custody operations a day.
-  let costs: { fee: bigint; minimum: bigint; warnings: string[]; until: number } | undefined;
-  async function budget(loan: readonly Snapshot[], balance: bigint) {
+  // What a payout costs, and how much one may take. The balance does not say that: the owner's limits for a payment, an
+  // hour and a day may leave less, and NEAR never tells how much is left of them. So it is asked about the most that the
+  // rule can want. If it would refuse that, it is asked for less until it agrees, and no order takes more. The answer is
+  // kept for some minutes, because each preview counts as one of the wallet's 1,000 custody operations a day.
+  let costs: {
+    fee: bigint;
+    minimum: bigint; // the least that the route takes, if the rule wants less
+    warnings: string[];
+    asked: bigint; // the ceiling for the most that the rule can want
+    passes: bigint; // the ceiling for an order: the same, or less if NEAR has refused that
+    refusal: string[]; // why NEAR has not agreed to all of it. Empty if it has
+    sure: boolean; // whether `passes` is NEAR's own word, or a guess that only an order can test
+    at: number;
+    keep: number; // for how long, in milliseconds
+  } | undefined;
+  let lost = 0; // how often in a row NEAR has left a question without any answer
+  // After an order the owner's limits leave less, and after a refusal the fee may have changed.
+  const outdated = () => {
+    if (costs) costs.keep = 0;
+  };
+  async function budget(loan: readonly Snapshot[], balance: bigint): Promise<Budget> {
     // A node that shows no debt must not make the reserve look useless, so the larger debt counts.
-    const debt = loan.reduce((most, { debt }) => debt > most ? debt : most, 0n);
-    // The smallest payout the rule can ask for: at its trigger, or all there is.
-    const smallest = (fee: bigint) => {
-      const net = balance * 100n / 101n - fee;
-      return net > 0n ? sizeRescue(debt * policy.pay / 100n, debt, net, policy.target) : 0n;
-    };
-    const nothing = { available: 0n, fee: 0n, payout: 0n, warnings: [] as string[] };
-    if (smallest(0n) === 0n) return nothing;
-    if (!costs || clock.now() >= costs.until) {
-      const amount = smallest(costs?.fee ?? 0n) || smallest(0n);
+    const debt = most(loan.map(({ debt }) => debt));
+    const trigger = { weighted: debt * policy.pay / 100n, debt };
+    const brink = { weighted: debt, debt }; // health 1.00: from there on the loan can be liquidated
+    // What the rule pays for the worst of these readings, with so much at hand.
+    const pays = (hand: bigint, ...readings: Pick<Snapshot, "weighted" | "debt">[]) =>
+      hand > 0n ? most(readings.map((r) => sizeRescue(r.weighted, r.debt, hand, policy.target))) : 0n;
+    const net = (ceiling: bigint, fee: bigint) => ceiling * 100n / 101n - fee;
+    if (pays(net(balance, 0n), trigger) === 0n) return nothing;
+
+    let known = costs?.fee ?? FEE;
+    // An order adds 1%. Here it is 2%, which leaves room for a fee that turns out a little higher.
+    const asked = least([balance, (pays(debt, brink, ...loan) + known) * 102n / 100n]);
+    // More debt or a refill is asked about at once. A clock that has been set back makes an answer old too.
+    const grown = costs?.refusal.length === 0 && asked * 100n > costs.asked * 101n;
+    if (!costs || grown || Math.abs(clock.now() - costs.at) >= costs.keep) {
+      const useless = debt / 100n + 1n; // the watcher orders nothing below that
+      let bottom = (useless + known) * 102n / 100n;
+      let [low, high, next] = [0n, asked, asked];
+      let found: Omit<Preview, "against"> = { fee: known, minimum: 0n, warnings: [] };
+      let refusal: string[] = [];
+      let dearer = 0;
       try {
-        const answer = await near.preview({ key: "preview", amount, box, ceiling: balance });
-        costs = { ...answer, until: clock.now() + 600_000 };
+        do {
+          const amount = pays(net(next, known), trigger) || pays(net(next, 0n), trigger);
+          const { against, ...answer } = await near.preview({ key: "preview", amount, box, ceiling: next });
+          if (amount + answer.fee > next && answer.fee > known && ++dearer < 3) {
+            known = answer.fee; // too dear for this ceiling. The same question again, with less for the box
+            continue;
+          }
+          if (against.length > 0) [high, refusal] = [next, against];
+          else if (answer.minimum === 0n) [low, found] = [next, answer];
+          else if (next === asked) [low, found] = [next, { ...answer, fee: known }];
+          else bottom *= 2n; // the route takes no payout as small as that
+          next = low === 0n ? bottom : (low + high) / 2n;
+        } while (low < asked && high > bottom && high - low > useless);
+        // That took one preview, up to nine, or two. So a whole day of any of them leaves the wallet enough for its orders.
+        const minutes = low === asked ? 10 : low > 0n ? 20 : 5;
+        const keep = minutes * 60_000;
+        lost = 0;
+        costs = { ...found, asked, passes: low, sure: true, refusal, at: clock.now(), keep };
+        if (low < asked) log("preview refused", { reason: refusal, passes: low });
       } catch (error) {
-        if (!costs) throw error; // an old fee is better than no rescue
-        costs.until = clock.now() + 30_000;
+        // Only a clear no holds an order back. Without NEAR's word the rule goes on with what it knows, or with a careful
+        // guess, and its order is the test. After a no to `high` that is half way up to it, but what NEAR has agreed to if that
+        // is as much. A few cents would use up one of this hour's payouts for nothing. An order that gets lost blocks every
+        // other, so silence has to come three times before a guess is ordered.
+        const last = costs ?? { ...found, asked, passes: asked, sure: false };
+        const silent = !(error instanceof Refused);
+        if (silent) lost++;
+        const [passes, sure] = refusal.length === 0
+          ? last.passes < last.asked ? [last.passes, last.sure] : [asked, false]
+          : low * 2n >= high
+          ? [low, true]
+          : [silent && lost < 3 ? 0n : (low + high) / 2n, false];
+        const keep = silent ? Math.min(300_000, 15_000 * 2 ** lost) : 300_000;
+        costs = { ...last, asked, passes, sure, refusal: [...refusal, reason(error)], at: clock.now(), keep };
         log("preview failed", { reason: reason(error) });
       }
     }
-    const { fee, minimum, warnings } = costs;
-    const payout = smallest(fee);
+    const { fee, minimum, warnings, passes, refusal, sure } = costs;
+    const available = least([balance, passes]);
     // Below the route's minimum every order would be refused, so the reserve counts as empty.
-    return payout < minimum ? { ...nothing, warnings } : { available: balance, fee, payout, warnings };
+    if (pays(net(available, fee), trigger) < minimum) return { ...nothing, refusal: warnings };
+    const payout = pays(net(available, fee), trigger, ...loan);
+    const need = pays(debt, trigger, ...loan);
+    const able = !sure || payout * 100n < debt ? "none" : payout < need ? "part" : "full";
+    return { available, held: balance, fee, payout, need, able, warnings, refusal };
   }
 
   // `orders` can only raise how many payouts this store allows, and only while none of them is open.
@@ -152,6 +234,7 @@ export function connect(config: Settings, outside: Outside, policy: Policy, appr
       throw Error("The last order is still open, so no other is allowed. Start again without --orders");
     }
     store.allowed(orders);
+    outdated(); // another wiring for this account may have ordered since
     watcher = new LoanWatcher(box, "warm", store.saved, { persist: store.save, policy });
     const grant = JSON.stringify(config.WATCHER_GRANT_ID);
     let refused = 0; // orders in a row
@@ -171,9 +254,10 @@ export function connect(config: Settings, outside: Outside, policy: Policy, appr
         if (error instanceof Refused) {
           refused++;
           log("refused", { key, reason: error.message });
-          if (costs) costs.until = Math.min(costs.until, clock.now() + 30_000); // the fee may have changed
         }
         throw error;
+      } finally {
+        outdated();
       }
     };
     const withdraw = guarded(near.withdraw);
@@ -243,28 +327,37 @@ export async function check(wiring: Wiring, policy: Policy) {
   });
   await ask("Dry payout to the box", async () => {
     const [loan, balance] = await Promise.all([chain.loan(), near.usdt()]);
-    const { payout, fee, warnings } = await budget(loan, balance);
-    if (payout === 0n) {
-      return { wrong: warnings.length > 0 ? warnings : ["the balance cannot pay for a rescue"] };
+    // The order as the watcher would write it now, or at its trigger if the loan is better than that.
+    const { available, payout, need, fee, able, warnings, refusal } = await budget(loan, balance);
+    const why = refusal.join(", ");
+    if (able === "none") {
+      return {
+        wrong: [why ? `the protection cannot order now (${why})` : "the balance cannot pay for a rescue"],
+      };
     }
-    // The order as the watcher would write it now, or at its trigger if the loan is better than that. NEAR holds the
-    // owner's limits against its ceiling.
-    const now = loan.map(({ weighted, debt }) => sizeRescue(weighted, debt, balance - fee, policy.target));
-    const amount = [payout, ...now].reduce((a, b) => a > b ? a : b);
-    const ceiling = (amount + fee) * 101n / 100n;
-    const exact = await near.preview({ key: "preview", amount, box, ceiling });
+    const order = `${usdt(payout)}, fee ${usdt(fee)}, at most ${usdt((payout + fee) * 101n / 100n)}`;
     return {
-      wrong: exact.warnings.filter((code) => code !== "high_fee"),
-      detail: `${usdt(amount)}, fee ${usdt(exact.fee)}, at most ${usdt(ceiling)} of ${usdt(balance)}`,
+      wrong: able === "part" && why
+        ? [`the protection can order only a part of ${usdt(need)} now (${why})`]
+        : warnings.filter((code) => code !== "high_fee"),
+      detail: `${order} of ${usdt(balance)}` + (why ? `. NEAR lets at most ${usdt(available)} out now` : ""),
     };
   });
-  // The same question for the owner's wallet: there is a way back, and the watcher cannot take it.
+  // The same question for the owner's wallet: there is a way back, and the watcher cannot take it. The amount is small,
+  // because over a limit NEAR refuses the question before it comes to the address.
   await ask("Dry payout to the owner's wallet", async () => {
-    const amount = 10n ** 18n;
+    const amount = 10n ** 17n;
     const { fee, warnings } = await near.preview({ key: "preview", amount, box: home, ceiling: 2n * amount });
-    if (warnings.includes("amount_too_low")) return { wrong: ["NEAR has no route for 1 USDT"] };
-    if (!warnings.includes("policy_destination_denied")) return { wrong: ["the watcher could pay it"] };
-    return { detail: `the policy refuses it. The route exists and costs ${usdt(fee)}` };
+    if (warnings.includes("amount_too_low")) return { wrong: ["NEAR has no route for 0.1 USDT"] };
+    if (warnings.includes("policy_destination_denied")) {
+      return { detail: `the policy refuses it. The route exists and costs ${usdt(fee)}` };
+    }
+    const mute = warnings.includes("policy_denied");
+    return {
+      wrong: [
+        mute ? "a limit refuses even 0.1 USDT now, so this cannot be seen" : "the watcher could pay it",
+      ],
+    };
   });
   return lines;
 }
@@ -283,9 +376,9 @@ export async function step(wiring: Wiring, run: Run, looking = true): Promise<nu
 
   const [loan, balance] = await Promise.all([chain.loan(), near.usdt()]);
   log("loan", { health: loan.map(percent) });
-  const { available, fee } = await budget(loan, balance);
+  const { available, fee, held } = await budget(loan, balance);
   const now = clock.now();
-  const decision = watcher.observe(loan[0], loan[1], now, available, fee);
+  const decision = watcher.observe(loan[0], loan[1], now, available, fee, held);
   // `unix` is what tools/rescue-record.mjs takes as --ordered.
   const unix = Math.floor(now / 1000);
   if (decision.kind === "hold") log("hold", { reason: decision.reason });

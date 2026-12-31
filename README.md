@@ -10,6 +10,8 @@
 
 [Check the archived transactions](https://kamyartaher.github.io/nightkeel/judges.html#check) · [Compare two reserves after the same public payment](https://kamyartaher.github.io/nightkeel/#model-title) · [See the funding trail](https://kamyartaher.github.io/nightkeel/#trail-title)
 
+[Request a small repayment on our own loan](https://kamyartaher.github.io/nightkeel/judges.html#drill) when available. The drill simulates a price drop and uses a lower target. It moves real USDT if successful. [Published attempts and funding](https://kamyartaher.github.io/nightkeel/judges.html#attempts) include failed attempts.
+
 ## Check the repayment and try the model
 
 | Do | See |
