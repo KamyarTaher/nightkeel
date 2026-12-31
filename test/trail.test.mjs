@@ -61,10 +61,10 @@ test("two nodes give the ends of the run, oldest first, and what an outsider can
   // 1.00 in, 0.99 out, 9.90 in: at most 9.91. Then 3.05 are paid, and 6.80 go home.
   assert.deepEqual([f.left1, f.left2, f.left4], [
     "At most 9.91 USDT",
-    "At most 6.86 USDT. That could pay the same once more.",
+    "At most 6.86 USDT. That ceiling alone does not establish whether another payment would fit.",
     "At most 0.06 USDT",
   ]);
-  assert.equal(f.publicLeft, "It would have shown 6.86 USDT after the payment.");
+  assert.equal(f.publicLeft, "Here we can calculate only a ceiling, ignoring fees.");
   assert.equal(f.leftNow, "at most 6.86 USDT was left after the payment");
   assert.match(f.home, /^6\.80 USDT: \[transaction\]/);
   // The way home was tried before the run, and that is the one step that anybody can look up.
@@ -92,7 +92,7 @@ test("as long as a part of the trail is not written down, its place says so", ()
   const open = figures([full], signed, { tried: "We tried it." }, half);
   assert.deepEqual([open.left1, open.left2, open.home, open.left4], [
     "At most 9.90 USDT",
-    "At most 6.85 USDT. That could pay the same once more.",
+    "At most 6.85 USDT. That ceiling alone does not establish whether another payment would fit.",
     "Nothing since the run.",
     "Nothing new",
   ]);
@@ -123,8 +123,28 @@ test("what an outsider can say about a second payment turns at the size of the f
     const transfers = [{ way: "in", tx: hash("a"), amount, time: start - 9 }];
     return figures([full], signed, {}, { wallet: WALLET, transfers }).left2.split(". ")[1];
   };
-  assert.equal(after(paid), "That could pay the same once more.");
+  assert.equal(after(paid), "That ceiling alone does not establish whether another payment would fit.");
   assert.equal(after(paid - 1n), "Too little to pay the same once more.");
+});
+
+test("a displayed ceiling cannot be rounded below the public remainder", () => {
+  const transfers = [{
+    way: "in",
+    tx: hash("a"),
+    time: start - 9,
+    amount: String(BigInt(full.payout.amount) + 1n),
+  }];
+  const bound = figures([full], signed, {}, { wallet: WALLET, transfers });
+  assert.equal(bound.left1, "At most 3.0501 USDT");
+  assert.match(bound.left2, /^At most 0\.0001 USDT/);
+  assert.match(bound.leftNow, /at most 0\.0001 USDT/);
+  const refill = { ...transfers[0], time: start + 100, amount: String(usd(990)) };
+  const later = figures([full], signed, {}, { wallet: WALLET, transfers: [...transfers, refill] });
+  assert.equal(later.firstTrail, bound.firstTrail);
+  assert.match(later.firstTrail, /at most 0\.0001 USDT/);
+  assert.match(later.left2, /^At most 9\.9001 USDT/);
+  transfers[0].amount = "1";
+  assert.equal(figures([full], signed, {}, { wallet: WALLET, transfers }).left2, "{Not written down yet}");
 });
 
 test("nothing is written from a transfer that does not fit, or from one node alone", async () => {

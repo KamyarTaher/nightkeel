@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src https://bsc-dataseed.bnbchain.org https://bsc.rpc.sentio.xyz https://bsc-dataseed1.ninicoin.io https://bsc-mainnet.public.blastapi.io; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src https://bsc-dataseed.bnbchain.org https://bsc.rpc.sentio.xyz https://bsc-dataseed1.ninicoin.io https://bsc-mainnet.public.blastapi.io https://nightkeel-button.nightkeel.workers.dev; base-uri 'none'; form-action 'none'">
 <title>Nightkeel for judges: ten claims, each with its file and its command</title>
 <meta name="description" content="What Nightkeel claims, the file that shows it, and the command that checks it without a key.">
 <meta name="color-scheme" content="light">
@@ -15,9 +15,11 @@
 <script src="site.js" defer></script>
 <script src="chain.js" defer></script>
 <script src="judges.js" defer></script>
+<script src="evidence/attempts.js" defer></script>
+<script src="drill.js" defer></script>
 </head>
 <body>
-<aside class="disclosure" aria-label="What is real on this page" data-text="banner">One live repayment on BNB Chain, on a loan of our own. The loans in the drawings are models.</aside>
+<aside class="disclosure" aria-label="What is real on this page" data-text="banner">Archive · One live repayment on BNB Chain, on a loan of our own. The drawings are models.</aside>
 
 <header class="masthead">
   <a class="brand" href="index.html">
@@ -25,31 +27,63 @@
     Nightkeel
   </a>
   <nav aria-label="Main">
-    <a class="within" href="#check">Check it</a>
+    <a class="within" href="#drill" id="drill-link" hidden>Try it</a>
+    <a class="within" href="#check">Verify</a>
     <a class="within" href="#claims">Ten claims</a>
     <a class="within" href="#ready">What is ready</a>
     <a class="within" href="#sees">Who sees what</a>
     <a class="within" data-repo="" hidden>Source code</a>
-    <a class="judges" href="index.html">The page</a>
+    <a class="judges" href="index.html">The app</a>
   </nav>
 </header>
 
 <main>
 <section id="minute" class="minute" aria-labelledby="minute-title">
-  <h1 id="minute-title">For judges: ten claims, each with its file and its command</h1>
-  <p class="lead" data-text="judge-lead">The live repayment can be checked in this browser or with one command, without a key. Venus, BNB Chain and NEAR's signed log agree.</p>
+  <h1 id="minute-title">Can you verify a repayment without seeing the reserve?</h1>
+  <p class="lead" data-text="judge-lead">Nightkeel repaid a Venus loan from a confidential NEAR Intents balance. Venus, BNB Chain and NEAR's signed log agree.</p>
+    <section id="drill" class="drill" aria-labelledby="drill-title" hidden>
+      <p class="first-drill" data-text="first-drill"><strong>First drill · 3.0695 USDT repaid in 31 s from order to block.</strong> Healthy loan. We raised the trigger for this drill.</p>
+      <div>
+      <h2 id="drill-title">Try a smaller repayment</h2>
+      <p><strong class="simulated">Simulated BNB drop.</strong> We pay our Venus loan with real USDT and cover the fees. No wallet needed.</p>
+      <div class="drill-actions">
+        <button id="request-run" type="button" class="next" disabled>Request a 0.13 USDT repayment</button>
+        <button id="refresh-run" type="button" class="link" hidden>Refresh status</button>
+      </div>
+      </div>
+      <div class="run-info">
+      <p id="run-status" role="status" aria-atomic="true">Checking availability…</p>
+      <div id="run-progress" aria-live="polite" hidden></div>
+      <p id="run-count" class="quiet"></p>
+      <button id="prove-run" type="button" hidden>Check this run with two nodes</button>
+      <p id="proof-status" role="status"></p>
+      <p class="drill-links"><a href="#check">Verify archived payments</a> · <a href="index.html#model-title">Compare two reserves</a></p>
+      </div>
+      <details id="attempts">
+        <summary>How the drill works and the attempt history</summary>
+        <p>For one check the watcher treats BNB as if its price had fallen. The trigger stays at the standard threshold. A lower target of 1.09 instead of 1.25 keeps the request small. The loan, payout and repayment are real if the run completes.</p>
+        <p>Visitor requests share a limited schedule with daily drills. Runs are at least an hour apart. The watcher can also respond to a real price drop. Each run below says which happened.</p>
+        <p>Our demo can reuse USDT borrowed on this loan to refill the reserve. That makes the funding traceable and increases debt if we borrow again. This is a demonstration, not a funding strategy for borrowers.</p>
+        <p>The watcher signs status updates. An independent check uses the archived NEAR receipt and the BNB Chain nodes named below. A receipt may take a few minutes to arrive.</p>
+        <p class="quiet">This site requests status from <code>nightkeel-button.nightkeel.workers.dev</code> on load. The service sees your IP address. The request button is the only visitor action that can start a drill.</p>
+        <h3>Published attempts, including failures</h3>
+        <p class="quiet">The archive updates separately from the live status above.</p>
+        <ol id="run-history"></ol>
+      </details>
+    </section>
+  <p class="quiet">The first drill’s deposits were traceable. <a href="index.html#trail-title">See what they reveal</a> or <a href="#check">check the recorded repayment</a>.</p>
 </section>
 
 <section id="check" class="check" aria-labelledby="check-title">
-  <h2 id="check-title">Check it yourself</h2>
+  <h2 id="check-title">Verify archived repayments</h2>
   <div class="two">
     <div>
-      <h3>The live run, in this browser</h3>
-      <p data-text="check-text">This asks two public BNB Chain nodes about both transactions, looks for NEAR's signed receipt, and compares all of it with our record. A part that is missing is shown as missing.</p>
+      <h3>Check the archive in your browser</h3>
+      <p data-text="check-text">Your browser checks each archived payout and Venus repayment with two BNB Chain nodes. It verifies the archived NEAR receipt locally. Missing evidence is marked incomplete.</p>
       <p><button type="button" id="ask" class="next" disabled>Ask two BNB Chain nodes</button></p>
       <div id="answers" role="status"></div>
-      <p class="quiet">Before you press the button, this page asks nobody but its own server. It then asks <code>bsc-dataseed.bnbchain.org</code> and <code>bsc.rpc.sentio.xyz</code>, which see your IP address and the question. If one is silent, <code>bsc-dataseed1.ninicoin.io</code> or <code>bsc-mainnet.public.blastapi.io</code> is asked instead.</p>
-      <h3>The losses, the gap and our model, with three commands</h3>
+      <p class="quiet">Only a verification button contacts BNB Chain nodes. It asks <code>bsc-dataseed.bnbchain.org</code> and <code>bsc.rpc.sentio.xyz</code>, which see your IP address and the question. If one is silent, <code>bsc-dataseed1.ninicoin.io</code> or <code>bsc-mainnet.public.blastapi.io</code> is asked instead.</p>
+      <h3>Reproduce the loss counts and the model</h3>
       <p>They ask Venus's API and public BNB Chain nodes, and compare what they find with our figures.</p>
       <pre tabindex="0"><code>node web/recount.mjs      <span># losses and gap, half a minute</span>
 node web/model-loans.mjs  <span># the model, one to two minutes</span>
@@ -57,12 +91,12 @@ node web/activity.mjs     <span># repayments, one minute</span></code></pre>
       <p><a href="evidence/december-2026.txt">Where every figure comes from</a>, and what it assumes.</p>
     </div>
     <div>
-      <h3>The live run, with one command</h3>
+      <h3>Check the archive with one command</h3>
       <p>Node 24. No package, no key, no wallet.</p>
-      <pre tabindex="0"><code>git clone <span data-clone>THIS-REPOSITORY</span> nightkeel
+      <pre tabindex="0"><code>git clone <span data-clone>https://github.com/KamyarTaher/nightkeel</span> nightkeel
 cd nightkeel
 node tools/rescue-record.mjs check</code></pre>
-      <p>It checks the same sources by the same rules, and says of each run “complete”, “INCOMPLETE” if a part is missing, or “DOES NOT MATCH”. Today:</p>
+      <p>The command checks the same evidence. It reports “complete”, “INCOMPLETE” for missing evidence or “DOES NOT MATCH” for a contradiction. The archived result follows.</p>
       <pre tabindex="0"><code data-text="check-result">Entry 1: complete</code></pre>
       <p>Our own loan before and after each repayment, and the public trail of the reserve, read again from two nodes:</p>
       <pre tabindex="0"><code>node web/loan.mjs check   <span># debt and health</span>
@@ -76,10 +110,10 @@ bash verify.sh --fork   <span># adds the real Venus, read-only</span></code></pr
 </section>
 
 <section id="try" class="minute" aria-labelledby="try-title">
-  <h2 id="try-title">Three things to touch</h2>
+  <h2 id="try-title">Three ways to test the model</h2>
   <ol>
-    <li><h3>One payment</h3><p data-text="judge-first"><a href="index.html">Open the first screen</a> and select “Price −8%”. You see a public loan, one payment, and what the public does not see.</p></li>
-    <li><h3>The real loans</h3><p data-text="judge-second"><a href="index.html#fleet-title">Move the reserve under the 99 loans.</a> You see how many shortfalls it covers in our model, and for how many of these loans Nightkeel could work today.</p></li>
+    <li><h3>One payment</h3><p data-text="judge-first"><a href="index.html">Open the first screen</a> and select “Price −8%”. The magenta label shows the borrower’s view. A public receipt omits that balance.</p></li>
+    <li><h3>The real loans</h3><p data-text="judge-second"><a href="index.html#fleet-title">Move the reserve under the 99 loans.</a> Compare all modeled loans with those that meet the USDT-only debt requirement.</p></li>
     <li><h3>Your own guess</h3><p><a href="index.html#model-title">Say if a loan survives.</a> You get what everyone can see. Then take away one assumption, and see when the reserve is no secret.</p></li>
   </ol>
 </section>
@@ -93,7 +127,7 @@ bash verify.sh --fork   <span># adds the real Venus, read-only</span></code></pr
   <table>
     <thead><tr><th scope="col">Claim</th><th scope="col">State</th><th scope="col">File</th><th scope="col">Command, and what it covers</th></tr></thead>
     <tbody data-block="originality"><tr><th scope="row">The money for the live repayment came from a confidential NEAR Intents balance. NEAR's signed log says so for this very transaction, and names no account</th><td>Live</td><td><a data-repo="web/evidence/near.js"><code>web/<wbr>evidence/<wbr>near.js</code></a></td><td><code>node tools/<wbr>rescue-record.mjs check</code><span>NEAR's receipt, both nodes and Venus</span></td></tr>
-<tr><th scope="row">After the same public deposit and the same first payment, one loan can survive the next fall and another cannot, if one reserve held $200 more from before. Without that assumption the trail gives the reserve away</th><td><span class="simulated">Modeled</span></td><td><a data-repo="web/model.js"><code>web/<wbr>model.js</code></a></td><td><code>node --test web/<wbr>test/<wbr>model.test.mjs</code><span>the model, against the watcher's own decisions</span></td></tr>
+<tr><th scope="row">The same deposit and first payment fit two outcomes. An earlier private $200 changes whether the model loan survives the next drop</th><td><span class="simulated">Modeled</span></td><td><a data-repo="web/model.js"><code>web/<wbr>model.js</code></a></td><td><code>node --test web/<wbr>test/<wbr>model.test.mjs</code><span>the model, against the watcher's own decisions</span></td></tr>
 <tr><th scope="row">USDT in the rescue box can reach only this loan or its borrower. Whoever triggers the repayment gets no fee</th><td>Tested</td><td><a data-repo="spike/src/RescueBox.sol"><code>spike/<wbr>src/<wbr>RescueBox.sol</code></a></td><td><code>bash verify.sh</code><span>the contracts on fixtures</span></td></tr></tbody>
   </table>
   </div>
@@ -105,7 +139,7 @@ bash verify.sh --fork   <span># adds the real Venus, read-only</span></code></pr
     <thead><tr><th scope="col">Claim</th><th scope="col">State</th><th scope="col">File</th><th scope="col">Command, and what it covers</th></tr></thead>
     <tbody data-block="applicability"><tr><th scope="row">On 4 and 5 December 2026, 114 borrowers on Venus lost 1,000 USD or more each in liquidations, 1.29 million USD together</th><td>Counted</td><td><a data-repo="web/recount.mjs"><code>web/<wbr>recount.mjs</code></a></td><td><code>node web/<wbr>recount.mjs</code><span>both figures, from Venus's API</span></td></tr>
 <tr><th scope="row">In our model of 99 of these loans, a reserve of 5, 10, 15 or 20% of the debt covers the largest shortfall of 10, 39, 73 or 99. 46 of them owed USDT only</th><td><span class="simulated">Modeled</span></td><td><a data-repo="web/model-loans.mjs"><code>web/<wbr>model-loans.mjs</code></a></td><td><code>node web/<wbr>model-loans.mjs</code><span>the whole model, built again from public sources in one to two minutes</span></td></tr>
-<tr><th scope="row">The order goes out at health 1.15. On the night of 4 December, NEAR's bridge on BNB Chain made no payout in USDT or USDC for 10 minutes</th><td>Counted</td><td><a data-repo="watcher/health.ts"><code>watcher/<wbr>health.ts</code></a></td><td><code>node web/<wbr>recount.mjs</code><span>the gap, not the choice of 1.15</span></td></tr></tbody>
+<tr><th scope="row">The standard rule requests payment at health 1.15. On the night of 4 December, NEAR's bridge on BNB Chain made no payout in USDT or USDC for 10 minutes</th><td>Counted</td><td><a data-repo="watcher/health.ts"><code>watcher/<wbr>health.ts</code></a></td><td><code>node web/<wbr>recount.mjs</code><span>the gap, not the choice of 1.15</span></td></tr></tbody>
   </table>
   </div>
 
@@ -114,7 +148,7 @@ bash verify.sh --fork   <span># adds the real Venus, read-only</span></code></pr
   <div class="scroll" tabindex="0" role="region" aria-labelledby="readiness">
   <table>
     <thead><tr><th scope="col">Claim</th><th scope="col">State</th><th scope="col">File</th><th scope="col">Command, and what it covers</th></tr></thead>
-    <tbody data-block="readiness"><tr><th scope="row">Nightkeel repaid part of a real loan on Venus: 3.0695 USDT on 31 December 2026. It was a drill on a healthy loan of our own, with a raised trigger</th><td>Live</td><td><a data-repo="web/evidence/rescues.js"><code>web/<wbr>evidence/<wbr>rescues.js</code></a></td><td><code>node tools/<wbr>rescue-record.mjs check</code><span>both nodes and Venus's own event</span></td></tr>
+    <tbody data-block="readiness"><tr><th scope="row">Nightkeel repaid part of a real loan on Venus: 3.0695 USDT on 31 December 2026. This was a loan of our own. Healthy loan. We raised the trigger for this drill.</th><td>Live</td><td><a data-repo="web/evidence/rescues.js"><code>web/<wbr>evidence/<wbr>rescues.js</code></a></td><td><code>node tools/<wbr>rescue-record.mjs check</code><span>both nodes and Venus's own event</span></td></tr>
 <tr><th scope="row">Before its first start the watcher checks the contract, the loan, NEAR's rules for the account and a dry payout. If one of them fails, it orders nothing</th><td>Tested, with stand-ins</td><td><a data-repo="watcher/live.ts"><code>watcher/<wbr>live.ts</code></a></td><td><code>node --test watcher/<wbr>test/<wbr>live.test.ts</code><span>each refusal, offline</span></td></tr>
 <tr><th scope="row">Interrupted at each write and at each request in our tests, the watcher still orders one payout and makes one repayment</th><td>Tested, with stand-ins</td><td><a data-repo="watcher/test/resume.test.ts"><code>watcher/<wbr>test/<wbr>resume.test.ts</code></a></td><td><code>node --test watcher/<wbr>test/<wbr>resume.test.ts</code><span>these interruptions, offline</span></td></tr>
 <tr><th scope="row">If Venus pauses repayments, the borrower can take the money out of the box, as long as nobody has repaid the loan with it</th><td>Tested on a copy of BNB Chain</td><td><a data-repo="spike/test/RescueFork.t.sol"><code>spike/<wbr>test/<wbr>RescueFork.t.sol</code></a></td><td><code>bash verify.sh --fork</code><span>the contracts on the real Venus, read-only</span></td></tr></tbody>
@@ -130,7 +164,7 @@ bash verify.sh --fork   <span># adds the real Venus, read-only</span></code></pr
       <h3 data-text="ready-title">Built, tested and run live in a drill</h3>
       <ul>
         <li><strong>The contracts.</strong> One box for each borrower and market. It has no owner, and nothing in it can be changed later.<p data-text="ready-source">Sourcify calls the source of the <a href="https://repo.sourcify.dev/56/0x8199196538F23ABb328390F97bd831c702A3526A">factory</a> and of <a href="https://repo.sourcify.dev/56/0xA3f907C5e9B5a165a040F7f0Da40989a0c986f86">our rescue box</a> an exact match with BNB Chain.</p></li>
-        <li><strong>The watcher.</strong> Node 24 and no packages, Foundry's <code>cast</code> for the signature, two nodes, and a little BNB for gas. It pays only the box whose address you typed.</li>
+        <li><strong>The watcher.</strong> Node 24 and no packages, Foundry's <code>cast</code> for the signature, two nodes, and a little BNB for gas. It requests payment only to the configured box.</li>
         <li><strong>The stop.</strong> The owner can freeze the account at NEAR. The watcher's key can then order nothing new. A payout that is under way cannot be called back.<p data-text="ready-tried">Tried live before more money moved, with 0.10 USDT at NEAR: the freeze, new rules while it was frozen, the end of the freeze, and the way home. <a href="https://bscscan.com/tx/0x7a604380e3a0bc7aaf6cbfa4132b634c61ef7bf01b2fdafc9d2b26289655f8a3">The way home</a> is on BNB Chain. The rest is our own word.</p></li>
         <li><strong>The owner's signature.</strong> Before the owner signs, the program reads what NEAR wrote, and it refuses everything that was not asked for.<p data-text="ready-learned"><strong>What the live service taught us:</strong> NEAR sends all the rules again together with a freeze, and its fingerprint of new rules is not the one we had expected. Our own check refused both requests, so neither was signed. We corrected the check, a second AI assistant reviewed it, and all tests passed again before the run.</p></li>
       </ul>
@@ -138,10 +172,10 @@ bash verify.sh --fork   <span># adds the real Venus, read-only</span></code></pr
     <div>
       <h3>Not ready</h3>
       <ul>
-        <li data-text="ready-live">The one live repayment was small. It ran on a healthy loan of our own, with a raised trigger, and has not met a crash.</li>
-        <li>There is no hosted service. You run your own copy, with your own NEAR partner key. It alerts nobody when it stops.</li>
-        <li data-text="limit-cap">It orders as many payments as its owner has allowed: one in the first live run. NEAR let at most 5.10 USDT a day through. A loan of 10,000 USD would need about 1,315 USDT at the first payment.</li>
-        <li data-text="ready-debts">The watcher handles a loan only if USDT is its one debt. Of the 99 loans in the chart, 46 were like that.</li>
+        <li data-text="ready-live">This small repayment on a loan of our own does not establish performance in a crash. Healthy loan. We raised the trigger for this drill.</li>
+        <li>We have run it on our own loan only. For your own loan you need a machine that stays on and your own NEAR partner key. The standalone watcher has no built-in stop alert.</li>
+        <li data-text="limit-cap">Our first drill allowed one payment with a daily limit of 5.10 USDT at NEAR. Under the standard rule a $10,000 loan would need about 1,315 USDT for its first payment. We have not tested that scale.</li>
+        <li data-text="ready-debts">Only 46 of 99 modeled loans owed USDT alone, as the watcher requires.</li>
         <li>The contracts are not audited, and NEAR's Agent API is experimental.</li>
         <li>ZEC is not used. The code for it (<a data-repo="watcher/noir.ts"><code>watcher/noir.ts</code></a>, and the swap in <a data-repo="watcher/near.ts"><code>watcher/near.ts</code></a>) is run by our tests and by an offline simulation only.</li>
       </ul>
@@ -165,8 +199,8 @@ bash verify.sh --fork   <span># adds the real Venus, read-only</span></code></pr
   </div>
   <ul class="plain">
     <li>After a rescue everyone knows that this loan was helped once. The chain does not say if it will be again.</li>
-    <li>A payment below the published rule suggests that the reserve could not pay more.</li>
-    <li>Whoever knows every deposit knows the most that can be left. <a href="index.html#trail-title">What the whole trail gives away</a></li>
+    <li>In the model a smaller payment can signal a low reserve.</li>
+    <li>Anyone who knows all the deposits can calculate an upper bound before fees. <a href="index.html#trail-title">What the public transfers reveal</a></li>
     <li data-text="sees-status">NEAR's documentation says that 1Click's public status can tie a deposit address to the account it filled. On 31 December 2026 we asked it, without a key, about both deposit addresses of our own run, and it knew neither. It does name the account that we opened at NEAR, because the separate payment for that was a public swap.</li>
   </ul>
 </section>
@@ -175,6 +209,6 @@ bash verify.sh --fork   <span># adds the real Venus, read-only</span></code></pr
 <footer>
   <p>Nightkeel is an unaudited prototype under the MIT licence, built with AI assistance. NEAR Intents provides the confidential balance. It has not endorsed Nightkeel and gives no support for it. Set in Alegreya Sans, under the <a href="fonts/OFL.txt">SIL Open Font License</a>.</p>
 </footer>
-<noscript><p class="noscript">The check in the browser needs JavaScript. The commands and the tables do not.</p></noscript>
+<noscript><p class="noscript">The verification buttons need JavaScript. The commands and the tables do not.</p></noscript>
 </body>
 </html>

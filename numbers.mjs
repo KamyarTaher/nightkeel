@@ -216,6 +216,10 @@ export function figures(
     ...words,
     // The post on X is about the first run, whatever came after it.
     firstRepaid: usdt(records[0].rescue.repaid),
+    firstElapsed: seconds(records[0]).total === undefined
+      ? ""
+      : " in " + seconds(records[0]).total + " s from order to block",
+    firstNote: records[0].note,
     firstDay: spokenDay(records[0].rescue.time),
     postFrom: said[proofs[0].level].postFrom,
     postNote: said[proofs[0].level].postNote,
@@ -229,8 +233,8 @@ export function figures(
     runs: one ? "One live repayment" : records.length + " live repayments",
     last: one ? "" : ` It is the last of ${records.length}.`,
     were: one
-      ? "The one live repayment was small. It ran on a healthy loan of our own, with a raised trigger, and has not met a crash."
-      : `The ${records.length} live repayments were small. They ran on a healthy loan of our own, with a raised trigger, and have not met a crash.`,
+      ? "This small repayment on a loan of our own does not establish performance in a crash. " + last.note
+      : `The ${records.length} live repayments were small and all on a loan of our own. The first drill used a raised trigger. Later runs have their own labels. These results do not establish performance in a crash.`,
     day: day(rescue.time),
     spokenDay: spokenDay(rescue.time),
     repaid: usdt(rescue.repaid),
@@ -293,14 +297,28 @@ function steps(records, observer, { wallet, transfers }, { page, short, usdt }, 
   const rest = left - paid;
   const again = rest < BigInt(records.at(-1).payout.amount)
     ? "Too little to pay the same once more."
-    : "That could pay the same once more.";
+    : "That ceiling alone does not establish whether another payment would fit.";
   const gone = "{Not written down yet}";
   const own = (text) => text || "{We have not written down yet what this showed.}";
-  const known = filled.length > 0;
+  // A displayed upper bound has to round up, even when the transaction amounts round down.
+  const unit = 10n ** 14n;
+  const ceiling = (n) => usdt((n + unit - 1n) / unit * unit);
+  const depositsKnown = filled.length > 0 && left >= 0n;
+  const known = depositsKnown && rest >= 0n;
+  const finalRest = rest - sum(home.map((t) => t.amount));
+  // Later refills and repayments must not change the answer to the question in the film.
+  const initial = sum(way("in", 0, start + 1).map((t) => t.amount)) -
+    sum(tried.map((t) => t.amount)) - BigInt(records[0].payout.amount);
+  const firstTrail = initial < 0n
+    ? "We cannot reconstruct the initial funding from this archive."
+    : "After the first payout, the recorded deposits allowed at most " + ceiling(initial) +
+      " before fees." + (initial < BigInt(records[0].payout.amount)
+        ? " That rules out another payment of the same size without more funding."
+        : " That ceiling alone does not establish what was left.");
   const [test] = tried;
   const wayHome = test && page("tx", test.tx);
   return {
-    filled: known
+    filled: filled.length > 0
       ? `${usdt(sum(filled.map((t) => t.amount)))} from [${short(wallet)}](${page("address", wallet)}): ${
         links(filled)
       }.` +
@@ -315,18 +333,19 @@ function steps(records, observer, { wallet, transfers }, { page, short, usdt }, 
     // As long as a part is still in use there is no way home to show.
     home: home.length > 0
       ? `${usdt(sum(home.map((t) => t.amount)))}: ${links(home)}.`
-      : known
+      : filled.length > 0
       ? "Nothing since the run."
       : gone,
-    left1: known ? "At most " + usdt(left) : gone,
-    left2: known ? `At most ${usdt(rest)}. ${again}` : gone,
-    left4: !known
+    firstTrail,
+    left1: depositsKnown ? "At most " + ceiling(left) : gone,
+    left2: known ? `At most ${ceiling(rest)}. ${again}` : gone,
+    left4: !known || finalRest < 0n
       ? gone
       : home.length > 0
-      ? "At most " + usdt(rest - sum(home.map((t) => t.amount)))
+      ? "At most " + ceiling(finalRest)
       : "Nothing new",
-    publicLeft: known ? `It would have shown ${usdt(rest)} after the payment.` : "",
-    leftNow: known ? `at most ${usdt(rest)} was left after the payment` : "{not written down yet}",
+    publicLeft: known ? "Here we can calculate only a ceiling, ignoring fees." : "",
+    leftNow: known ? `at most ${ceiling(rest)} was left after the payment` : "{not written down yet}",
     funding: own(observer.funding),
     recovery: own(observer.recovery),
     status: own(observer.status),

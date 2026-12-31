@@ -432,7 +432,7 @@ input[type="range"]::-moz-range-thumb {
 }
 /* Once something is live it comes right after the heading, on every screen. Until then a phone shows first what there is to
    do. */
-.start > h1 {
+.start > .headline {
   order: -3;
 }
 [data-live="yes"] .proof {
@@ -554,9 +554,9 @@ input[type="range"]::-moz-range-thumb {
     grid-template: "figure title" auto "figure intro" auto "figure proof" auto "figure actions" 1fr / minmax(0, 1.18fr) minmax(0, 1fr);
   }
   [data-live="yes"] .start {
-    grid-template-areas: "figure title" "figure proof" "figure intro" "figure actions";
+    grid-template: "figure title" auto "figure drill" auto "figure proof" auto "figure intro" auto "figure actions" 1fr / minmax(0, 1.18fr) minmax(0, 1fr);
   }
-  .start > h1 {
+  .start > .headline {
     grid-area: title;
   }
   .start-intro {
@@ -1556,4 +1556,199 @@ main > .minute + section {
   font-size: 1.25rem;
   font-weight: 800;
   text-align: center;
+}
+
+/* A visitor request and a read-only check are distinct controls, including on phones. */
+.headline p {
+  margin-top: 0.625rem;
+  max-width: 58ch;
+}
+.drill {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: 1rem 1.125rem;
+  background: var(--sea);
+  border-left: 4px solid var(--ink);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.start .drill {
+  order: -2;
+}
+.drill h2 {
+  font-size: 1.625rem;
+}
+.drill h3 {
+  text-wrap: balance;
+}
+.drill p:not(:empty),
+.drill h3,
+.drill-actions,
+#prove-run {
+  margin-top: 0.5rem;
+}
+.drill-actions {
+  display: flex;
+  gap: 0.25rem 0.875rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.drill-actions button,
+#prove-run {
+  max-width: 100%;
+  min-height: 2.75rem;
+}
+.drill-actions button.link {
+  padding-inline: 0.25rem;
+}
+.drill-actions button.next:disabled {
+  border-color: var(--ink-2);
+}
+.drill-links,
+#run-status,
+#proof-status {
+  font-weight: 700;
+}
+.drill-links,
+.drill summary,
+.drill > .quiet {
+  font-size: 1.0625rem;
+}
+.drill .quiet {
+  color: #374f59;
+}
+.drill details {
+  margin-top: 0.375rem;
+  border-top: 1px solid var(--shoal);
+}
+#run-progress {
+  border-top: 1px solid var(--ink-2);
+  margin-top: 0.75rem;
+}
+#run-progress ol,
+#run-history {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.375rem;
+  list-style: none;
+  padding: 0;
+  margin: 0.625rem 0;
+}
+#run-progress li,
+#run-history li {
+  padding: 0.375rem 0.625rem;
+  font-size: 1.0625rem;
+  background: var(--paper);
+  border-top: 0;
+  border-left: 3px solid var(--rule);
+}
+#run-progress li[data-done="yes"] {
+  border-color: var(--ink);
+}
+#run-progress li span {
+  display: block;
+  color: var(--ink-2);
+}
+#run-progress a,
+#run-history a {
+  margin-inline-start: 0.375rem;
+}
+.minute .drill {
+  margin: 1.125rem 0 0.75rem;
+}
+.minute .drill + p {
+  max-width: 70ch;
+}
+#minute + .check {
+  margin-top: 2rem;
+}
+@media (min-width: 26rem) {
+  #run-progress ol {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 52rem) {
+  .minute #run-progress ol {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (min-width: 60rem) {
+  [data-live="yes"] .start .drill {
+    grid-area: drill;
+  }
+}
+@media (max-width: 45rem) {
+  .start {
+    row-gap: 0.75rem;
+  }
+  .drill {
+    padding: 0.75rem;
+  }
+  .headline h1,
+  .minute h1 {
+    font-size: 2rem;
+  }
+  .headline p,
+  .minute .lead,
+  .drill {
+    font-size: 1.125rem;
+    line-height: 1.3;
+  }
+}
+.drill p.first-drill {
+  margin-top: 0;
+  padding-bottom: 0.625rem;
+  margin-bottom: 0.75rem;
+  border-bottom: 1px solid var(--ink-2);
+}
+#run-progress li {
+  display: flex;
+  gap: 0.25rem 0.75rem;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+#run-progress li span {
+  font-variant-numeric: tabular-nums;
+}
+#run-progress a,
+#run-history a {
+  display: inline-block;
+}
+@media (min-width: 60rem) {
+  .minute .drill {
+    display: grid;
+    column-gap: 2rem;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+  .minute .drill > * {
+    min-width: 0;
+  }
+  .minute .first-drill,
+  .minute #attempts {
+    grid-column: 1 / -1;
+  }
+  .minute .drill > .run-info {
+    border-left: 1px solid var(--ink-2);
+    padding-left: 1.25rem;
+  }
+  .minute .drill .run-info > p:first-child {
+    margin-top: 0;
+  }
+  .minute #run-progress ol {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 23rem) {
+  .headline h1,
+  .minute h1 {
+    font-size: 1.75rem;
+  }
+  .headline p,
+  .minute .lead,
+  .drill {
+    font-size: 1.0625rem;
+  }
+  .drill h2 {
+    font-size: 1.375rem;
+  }
 }
