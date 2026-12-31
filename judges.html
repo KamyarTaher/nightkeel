@@ -55,6 +55,7 @@
       <p id="run-status" role="status" aria-atomic="true">Checking availability…</p>
       <div id="run-progress" aria-live="polite" hidden></div>
       <p id="run-count" class="quiet"></p>
+      <p id="run-protection" class="quiet"></p>
       <button id="prove-run" type="button" hidden>Check this run with two nodes</button>
       <p id="proof-status" role="status"></p>
       <p class="drill-links"><a href="#check">Verify archived payments</a> · <a href="index.html#model-title">Compare two reserves</a></p>
@@ -63,6 +64,7 @@
         <summary>How the drill works and the attempt history</summary>
         <p>For one check the watcher treats BNB as if its price had fallen. The trigger stays at the standard threshold. A lower target of 1.09 instead of 1.25 keeps the request small. The loan, payout and repayment are real if the run completes.</p>
         <p>Visitor requests share a limited schedule with daily drills. Runs are at least an hour apart. The watcher can also respond to a real price drop. Each run below says which happened.</p>
+        <p>“Real protection” is the watcher’s own report about its standard rule: whether it could order a rescue if BNB really fell. It gives no reason and no amount, and it can be twenty minutes behind NEAR.</p>
         <p>Our demo can reuse USDT borrowed on this loan to refill the reserve. That makes the funding traceable and increases debt if we borrow again. This is a demonstration, not a funding strategy for borrowers.</p>
         <p>The watcher signs status updates. An independent check uses the archived NEAR receipt and the BNB Chain nodes named below. A receipt may take a few minutes to arrive.</p>
         <p class="quiet">This site requests status from <code>nightkeel-button.nightkeel.workers.dev</code> on load. The service sees your IP address. The request button is the only visitor action that can start a drill.</p>
@@ -173,7 +175,7 @@ bash verify.sh --fork   <span># adds the real Venus, read-only</span></code></pr
       <h3>Not ready</h3>
       <ul>
         <li data-text="ready-live">This small repayment on a loan of our own does not establish performance in a crash. Healthy loan. We raised the trigger for this drill.</li>
-        <li>We have run it on our own loan only. For your own loan you need a machine that stays on and your own NEAR partner key. The standalone watcher has no built-in stop alert.</li>
+        <li>The public drill covers only our loan, and we have run the watcher on no other. For your own loan you need a machine that stays on and your own NEAR partner key. The standalone watcher has no built-in stop alert.</li>
         <li data-text="limit-cap">Our first drill allowed one payment with a daily limit of 5.10 USDT at NEAR. Under the standard rule a $10,000 loan would need about 1,315 USDT for its first payment. We have not tested that scale.</li>
         <li data-text="ready-debts">Only 46 of 99 modeled loans owed USDT alone, as the watcher requires.</li>
         <li>The contracts are not audited, and NEAR's Agent API is experimental.</li>
@@ -199,7 +201,7 @@ bash verify.sh --fork   <span># adds the real Venus, read-only</span></code></pr
   </div>
   <ul class="plain">
     <li>After a rescue everyone knows that this loan was helped once. The chain does not say if it will be again.</li>
-    <li>In the model a smaller payment can signal a low reserve.</li>
+    <li>In the model a smaller payment can signal a low reserve. The public drill deliberately requests less, regardless of the balance. Its line about real protection is a hint about our balance that a borrower need not publish.</li>
     <li>Anyone who knows all the deposits can calculate an upper bound before fees. <a href="index.html#trail-title">What the public transfers reveal</a></li>
     <li data-text="sees-status">NEAR's documentation says that 1Click's public status can tie a deposit address to the account it filled. On 31 December 2026 we asked it, without a key, about both deposit addresses of our own run, and it knew neither. It does name the account that we opened at NEAR, because the separate payment for that was a public swap.</li>
   </ul>
@@ -209,6 +211,6 @@ bash verify.sh --fork   <span># adds the real Venus, read-only</span></code></pr
 <footer>
   <p>Nightkeel is an unaudited prototype under the MIT licence, built with AI assistance. NEAR Intents provides the confidential balance. It has not endorsed Nightkeel and gives no support for it. Set in Alegreya Sans, under the <a href="fonts/OFL.txt">SIL Open Font License</a>.</p>
 </footer>
-<noscript><p class="noscript">The verification buttons need JavaScript. The commands and the tables do not.</p></noscript>
+<noscript><p class="noscript">The public drill and verification buttons need JavaScript. The commands and the tables do not.</p></noscript>
 </body>
 </html>
