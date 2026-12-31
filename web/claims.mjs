@@ -36,7 +36,7 @@ export function claims(level) {
     {
       group: "originality",
       claim:
-        "After the same public deposit and the same first payment, one loan can survive the next fall and another cannot, if one reserve held {{before}} more from before. Without that assumption the trail gives the reserve away",
+        "The same deposit and first payment fit two outcomes. An earlier private {{before}} changes whether the model loan survives the next drop",
       state: "{Modeled}",
       file: "web/model.js",
       command: "node --test web/test/model.test.mjs",
@@ -72,7 +72,7 @@ export function claims(level) {
     {
       group: "applicability",
       claim:
-        "The order goes out at health {{pay}}. On the night of 4 December, NEAR's bridge on BNB Chain made no payout in USDT or USDC for {{gap}}",
+        "The standard rule requests payment at health {{pay}}. On the night of 4 December, NEAR's bridge on BNB Chain made no payout in USDT or USDC for {{gap}}",
       state: "Counted",
       file: "watcher/health.ts",
       command: "node web/recount.mjs",
@@ -83,7 +83,7 @@ export function claims(level) {
       ...(level
         ? {
           claim:
-            "Nightkeel repaid part of a real loan on Venus: {{repaid}} on {{day}}. It was a drill on a healthy loan of our own, with a raised trigger",
+            "Nightkeel repaid part of a real loan on Venus: {{repaid}} on {{day}}. This was a loan of our own. {{note}}",
           state: "Live",
           covers: "both nodes and Venus's own event",
         }

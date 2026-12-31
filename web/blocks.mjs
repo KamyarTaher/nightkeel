@@ -109,12 +109,10 @@ export function measured(records, proofs, failed = "") {
         steps.join(", ")
       }.`
       : ""
-  } No run of ours has met a crash, so this does not show how long one takes in a crash. ${
+  } This sample does not establish how fast a rescue would be during a crash. ${
     failed
       ? `These runs repaid nothing: ${html(failed)}`
-      : `Every run that we have started is in this table: ${
-        records.length === 1 ? "one" : records.length
-      } so far.`
+      : `Archived repayments in this table: ${records.length === 1 ? "one" : records.length} so far.`
   }</p>`;
 }
 

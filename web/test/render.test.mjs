@@ -115,11 +115,11 @@ test("once a run is recorded, we have said in our own words what no record holds
 test("a run that repaid nothing is told of, and without one the page says how many there were", async () => {
   const page = async (failed, records = [full]) =>
     visible(await show("index.html", { ...state("repaid"), records, observer: { ...own, failed } }));
-  assert.match(await page(""), /Every run that we have started is in this table: one so far\./);
-  assert.match(await page("", [full, full]), /Every run that we have started is in this table: 2 so far\./);
+  assert.match(await page(""), /Archived repayments in this table: one so far\./);
+  assert.match(await page("", [full, full]), /Archived repayments in this table: 2 so far\./);
   const words = await page("2 January 2027, NEAR refused the order.");
   assert.match(words, /These runs repaid nothing: 2 January 2027, NEAR refused the order\./);
-  assert.doesNotMatch(words, /Every run that we have started/);
+  assert.doesNotMatch(words, /Archived repayments in this table/);
 });
 
 test("on every surface the live loan is called our own", async () => {
@@ -316,7 +316,9 @@ test("the figures of a run reach the files from the record alone", async () => {
   assert.match(several, /It is the last of 2\./);
   assert.match(several, /Our own slowest run, 1 January<\/th><td>46 s<\/td>/);
   assert.match(several, /The last one step by step, after the order/);
-  for (const shown of [page, several]) assert.match(shown, /No run of ours has met a crash/);
+  for (const shown of [page, several]) {
+    assert.match(shown, /This sample does not establish how fast a rescue would be during a crash/);
+  }
   // The replay says what its time is: our slowest run and a margin, or an assumption.
   assert.match(several, /The 50 seconds that a rescue takes here are our slowest run, plus 3 seconds/);
   assert.match(several, /The 2 live repayments were small/);
@@ -406,7 +408,7 @@ test("both thresholds are compared on the same loans, and none of the payouts is
   const words = visible(index);
   assert.match(
     words,
-    /For the same 20 real loans, .* in 17 cases for orders at 1\.10, and in all 20 for orders at 1\.15\. None of these payouts was ours\./,
+    /We modeled two warning thresholds for the same 20 loans\. .* the bridge paid someone in 17 cases at 1\.10 and all 20 at 1\.15\. None of these payouts was ours\./,
   );
   assert.match(
     words,
@@ -470,11 +472,13 @@ test("the main page tells its story in the agreed order", () => {
   assert.ok(index.indexOf('class="proof"') < index.indexOf('id="losses"'));
 });
 
-test("the main page can reach nothing, and the judges' page only the nodes it names", () => {
+test("the two pages name the public mailbox and only the judges page can also ask the named nodes", () => {
   const policy = (source) => source.match(/Content-Security-Policy" content="([^"]+)"/)[1];
-  assert.doesNotMatch(policy(index), /connect-src/);
+  const mailbox = "https://nightkeel-button.nightkeel.workers.dev";
+  assert.equal(policy(index).match(/connect-src ([^;]+)/)[1], mailbox);
+  assert.ok(file("drill.js").includes(mailbox));
   const reachable = [...chain.NODES, ...chain.SPARES];
-  assert.equal(policy(judges).match(/connect-src ([^;]+)/)[1], reachable.join(" "));
+  assert.equal(policy(judges).match(/connect-src ([^;]+)/)[1], [...reachable, mailbox].join(" "));
   for (const [name, source] of [["index.html", index], ["judges.html", judges]]) {
     assert.match(policy(source), /^default-src 'none'/);
     assert.doesNotMatch(source, /<script(?![^>]*\bsrc=)|\sstyle=|\son\w+=|<style/, name);

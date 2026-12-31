@@ -88,7 +88,8 @@
   const verdicts = {
     floats: `If the reserve held ${many}, yes. If it held ${few}, no.`,
     sinks: `If the reserve held ${few}, yes. If it held ${many}, no.`,
-    unknown: "Right. An outsider cannot, as long as something may have been there before.",
+    unknown:
+      "Right. An outsider cannot tell from the first payment alone if the reserve may have held funds already.",
   };
   for (const button of document.querySelectorAll("[data-answer]")) {
     button.addEventListener("click", () => {
