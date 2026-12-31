@@ -1,0 +1,25 @@
+How much of a collateral counts on the Venus Core Pool, read on 2026-12-31 01:43 UTC with eth_call. No key, nothing was sent.
+
+Comptroller 0xfD36E2c2a6789Db23113685031d7F16329158384
+vBTC        0x882C173bC7Ff3b7786CA16dfeD3DFFfb9Ee7847B
+vBNB        0xA07c5b74C9B40447a954e1466938b865b6BBea36
+
+https://bsc-dataseed.bnbchain.org, block 142473626
+  markets(vBTC)
+    call 0x8e8f294b000000000000000000000000882c173bc7ff3b7786ca16dfed3dfffb9ee7847b
+    fourth word 800000000000000000  ->  80% of it counts when Venus decides on a liquidation
+    fifth word  1100000000000000000  ->  a liquidator receives 1.10 times what it repays
+  markets(vBNB)
+    call 0x8e8f294b000000000000000000000000a07c5b74c9b40447a954e1466938b865b6bbea36
+    fourth word 800000000000000000  ->  80% of it counts when Venus decides on a liquidation
+    fifth word  1100000000000000000  ->  a liquidator receives 1.10 times what it repays
+
+https://bsc-rpc.publicnode.com, block 142473627
+  markets(vBTC)
+    call 0x8e8f294b000000000000000000000000882c173bc7ff3b7786ca16dfed3dfffb9ee7847b
+    fourth word 800000000000000000  ->  80% of it counts when Venus decides on a liquidation
+    fifth word  1100000000000000000  ->  a liquidator receives 1.10 times what it repays
+  markets(vBNB)
+    call 0x8e8f294b000000000000000000000000a07c5b74c9b40447a954e1466938b865b6bbea36
+    fourth word 800000000000000000  ->  80% of it counts when Venus decides on a liquidation
+    fifth word  1100000000000000000  ->  a liquidator receives 1.10 times what it repays

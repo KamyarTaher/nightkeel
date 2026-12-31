@@ -1,0 +1,26 @@
+{
+  "source": "NEAR's public log, https://log.agentsonintents.com, and its witness, read on 31 December 2026. Hashes only: they say nothing about any payment.",
+  "index": "12345",
+  "leaf": "GxRW9QHt91btSAy5JpM6ENZjM6TuLgpoR0zpIUBu7tQ=",
+  "path": [
+    "SVVQM03MFgtzfUy9ssZ+mfLbDo773aYjnIS3QrMMk5c=",
+    "9rj/D7p5spzjxG/9wM8UED+GxKf5zxPocX47bTDkClY=",
+    "bYjpPp0dSqaOM/c6xWNsXWNx1Sgk/gvOTD6B8IeX0sg=",
+    "y2L5+dn8HIA/ne4unUpB+QDNQgKf3jV55/kCalWtcT8=",
+    "n5XODT7GwCLZHL8+PIcZIdrF44Mmof9DG3Oe3vcNVps=",
+    "VAgFQ1DL38qCNMBvQWdtNs7o9YANL6xU9ncszCRfxRs=",
+    "F0zWTjVrY7hDwhqsEkpSE0i99xyTLoBu0+yA4kDE++s=",
+    "vExMXF0z3Z17fFOoRWpgHdlrw643bbvOMrE8dq8z40s=",
+    "W7a4rfWY4RufyDKkx4U+N+WzpKBWLn887pBdm+Ann34=",
+    "3gDb7H3TTX58AgdkG6WDp5wQIhPrNJGqttXKTvI/77w=",
+    "pbeCHl7s4HlEOythcsSL6nSVHDKjXdYJqJTAZC9JP2A=",
+    "0sZaEDglu9QgIO+GlskQLqCroOqmUwL9gcfiIjX7/pg=",
+    "RAFDs81eWKPIYwTD0fdWQcITG6m40QjulPH+oMQu60A=",
+    "/Jenw6ukSRWquJuHPGtQgFjbLRawZ7/gxk/0Fd5zT1U=",
+    "0aaMitzKUJPZivEI3IVqr3rBORwfvEaJP+PAZWJN3fI="
+  ],
+  "head": {
+    "payload": "{\"nonce\":\"68f90ad828ea8534840e76059bb268222a72d537e239d1085c4a2741b2fbb721\",\"checkpoint\":\"api.agentsonintents.com/log\\n24119\\nOwzEvulFvmmbcrzVgfY9nwDr8141DaBrfvJ8SvuEKYc=\\n\"}",
+    "signature": "ASZ5vzwzfT7ZJWHqST+/V+jzr8OL9WbJdsavSxKvOQoPkvhVG7Nhdi4Wv5ymd7nH3Pb5Yumc9FA7XduWMk/1Bw=="
+  }
+}

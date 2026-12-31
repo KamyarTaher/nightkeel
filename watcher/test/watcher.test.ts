@@ -7,6 +7,8 @@ import { BSC_USDT, USDT } from "../oneclick.ts";
 
 const now = 1_796_424_393_000;
 const usdt = 200n * WAD;
+// The public USDT contract on BNB Chain, written the way explorers show it.
+const checksummedUsdt = "0x55d398326f99059fF775485246999027B3197955";
 
 // A loan of 1,000 USD, so 1100 of weighted collateral is health 1.10.
 const snap = (block: number, weighted: number, observedAt = now) => ({
@@ -54,21 +56,23 @@ test("the swap floor leaves 1% under the guaranteed output and never drops below
   assert.throws(() => swap(149n), /below reserve/);
 });
 
-test("warm watcher prepares once at 1.20 and pays at 1.10", () => {
+test("by default the watcher prepares once at 1.20 and pays at 1.15", () => {
   const w = new LoanWatcher(BOX, "warm");
+  assert.deepEqual(w.policy, { prepare: 120n, pay: 115n, target: 125n });
+  assert.equal(new LoanWatcher(BOX, "cold").policy, w.policy);
   assert.equal(observe(w, 1, 1201, 1201, 0n).kind, "hold");
   assert.equal(observe(w, 2, 1200, 1200, 0n).kind, "prepare");
-  assert.equal(observe(w, 3, 1100, 1100, 0n).kind, "hold");
+  assert.equal(observe(w, 3, 1150, 1150, 0n).kind, "hold");
   w.prepared();
-  assert.equal(observe(w, 4, 1101).kind, "hold");
-  const request = observe(w, 5, 1100);
+  assert.equal(observe(w, 4, 1151).kind, "hold");
+  const request = observe(w, 5, 1150);
   assert.equal(request.kind, "withdraw");
   assert.equal(request.body.asset, USDT);
   assert.equal(request.body.chain, "bsc");
   assert.equal(request.body.recipient, BOX);
   assert.equal(request.body.confidential, true);
-  assert.equal(request.body.amount_out, "169280000000000000000");
-  assert.equal(request.body.max_amount_in, "170972800000000000000");
+  assert.equal(request.body.amount_out, "131520000000000000000");
+  assert.equal(request.body.max_amount_in, "132835200000000000000");
   assert.equal(w.saved.state, "PAYING");
   assert.equal(observe(w, 6, 1050).kind, "hold");
 });
@@ -275,7 +279,7 @@ test("a credit read from a BNB Chain log is accepted with checksummed addresses"
   w.reconcile(key, "SUCCESS", {
     ...credit,
     to: "0x" + "aB".repeat(20),
-    token: "0x55d398326f99059fF775485246999027B3197955",
+    token: checksummedUsdt,
   });
   assert.equal(w.saved.state, "LANDED");
 });
@@ -349,21 +353,29 @@ test("recompute all first-touch summaries from the 307 record lows", () => {
   );
 });
 
-test("4 December prefunded replay has 155 s of warning and 120–130 s remaining", async () => {
-  for (const seconds of [25, 30, 35]) {
-    const result = await simulateWarm(seconds);
-    assert.equal(result.cases, 263);
-    assert.equal(result.triggerUTC, "2026-12-04T22:46:33.000Z");
-    assert.equal(result.unassistedThresholdUTC, "2026-12-04T22:49:08.000Z");
-    assert.equal(result.marginSeconds, 155 - seconds);
-    assert.equal(result.walletPayments, 1);
-    assert.equal(result.unusedZatsReturned, "5000000");
-    assert.equal(BigInt(result.vector.payout) + BigInt(result.vector.remaining), 1000n * WAD);
-    assert.equal(BigInt(result.vector.payout) + BigInt(result.remainingUsdt), 200n * WAD);
-    assert.ok(BigInt(result.vector.liquidity) > 0n);
+test("on 4 December an order at 1.15 left 1,435 s for the payout, and one at 1.10 only 155 s", async () => {
+  const [day, end] = ["2026-12-04T22:", ":08.000Z"];
+  for (
+    const [trigger, cases, warning, from, to] of [
+      ["1.15", 174, 1435, "45:33.000Z", "2026-12-04T23:09:28.000Z"],
+      ["1.1", 263, 155, "46:33.000Z", day + "49" + end],
+    ] as const
+  ) {
+    for (const seconds of [35, 60, warning - 1]) {
+      const result = await simulateWarm(seconds, trigger);
+      assert.equal(result.cases, cases);
+      assert.equal(result.triggerUTC, day + from);
+      assert.equal(result.unassistedThresholdUTC, to);
+      assert.equal(result.marginSeconds, warning - seconds);
+      assert.equal(result.walletPayments, 1);
+      assert.equal(result.unusedZatsReturned, "5000000");
+      assert.equal(BigInt(result.vector.payout) + BigInt(result.vector.remaining), 1000n * WAD);
+      assert.equal(BigInt(result.vector.payout) + BigInt(result.remainingUsdt), 200n * WAD);
+      assert.ok(BigInt(result.vector.liquidity) > 0n);
+    }
+    await assert.rejects(simulateWarm(warning, trigger), /too late/);
   }
-  await assert.rejects(simulateWarm(60), /deadline expired/);
-  await assert.rejects(simulateWarm(155), /too late/);
+  assert.equal((await simulateWarm(60)).warningSeconds, 1435); // the watcher's own trigger
 });
 
 test("a separate 460 s ZEC simulation uses the shortest 1.15 case", async () => {

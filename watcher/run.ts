@@ -8,9 +8,9 @@ function usdt(atomic: string) {
   return (cents / 100n).toString() + "." + (cents % 100n).toString().padStart(2, "0");
 }
 
-const warm35 = await simulateWarm(35);
 if (process.argv.includes("--vector")) {
-  console.log(JSON.stringify(warm35.vector, null, 2));
+  // For the Solidity test: a harder case than the watcher's own, ordered at 1.10 and settled 35 seconds later.
+  console.log(JSON.stringify((await simulateWarm(35, "1.1")).vector, null, 2));
 } else {
   console.log("OFFLINE SIMULATION | 4–5 Dec 2026 BNBUSDT first touches | mock wallet, bridge and settlement");
   for (const h of ["1.03", "1.05", "1.08", "1.1", "1.15", "1.2"] as const) {
@@ -26,8 +26,7 @@ if (process.argv.includes("--vector")) {
     );
   }
   const runs = [
-    ["Prefunded USDT", await simulateWarm(25)],
-    ["Prefunded USDT", warm35],
+    ["Prefunded USDT", await simulateWarm(60)],
     ["Direct ZEC", await simulateCold()],
   ] as const;
   for (const [route, r] of runs) {
@@ -43,6 +42,6 @@ if (process.argv.includes("--vector")) {
     console.log("Mock USDT repaid", usdt(r.vector.payout), "| debt remaining", usdt(r.vector.remaining));
   }
   console.log(
-    "No extra confirmation delay or fees included. Timing is historical and cannot guarantee a rescue.",
+    "Both payout times are assumed. The live ones are in web/evidence. Past prices cannot guarantee a rescue.",
   );
 }

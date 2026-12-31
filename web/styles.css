@@ -1,4 +1,5 @@
-/* The palette of a nautical chart. Magenta is the overprint: on this page it always marks what is simulated or assumed. */
+/* The palette of a nautical chart. Magenta is the overprint, for what the public chart does not show: the reserve, and
+   everything that is simulated, modeled or assumed. */
 :root {
   color-scheme: light;
   --paper: #fbfdfc;
@@ -49,8 +50,14 @@
   display: none !important;
 }
 
+/* Room under the line at the top. site.js sets it to the height that the line really has. */
 html {
   scroll-padding-top: 4rem;
+}
+@media (max-width: 45rem) {
+  [data-live="no"] {
+    scroll-padding-top: 7rem;
+  }
 }
 
 body {
@@ -129,6 +136,12 @@ a:hover {
   text-align: center;
 }
 
+/* Once something is live the line is a note like any other, and scrolls away. */
+[data-live="yes"] .disclosure {
+  position: static;
+  background: var(--ink);
+}
+
 .masthead,
 main > section,
 footer {
@@ -175,6 +188,20 @@ nav a {
 nav a:hover {
   text-decoration-color: currentColor;
 }
+nav .judges {
+  font-weight: 700;
+  text-decoration-color: currentColor;
+}
+/* A phone shows the page from top to bottom. The links into it would only push the first screen down. */
+@media (max-width: 45rem) {
+  .masthead {
+    flex-wrap: nowrap;
+    padding-block: 0.5rem;
+  }
+  nav .within {
+    display: none;
+  }
+}
 
 main > section + section {
   margin-top: clamp(4rem, 9vw, 7.5rem);
@@ -200,6 +227,7 @@ footer p {
 /* --- Controls --- */
 
 button,
+.button,
 select {
   min-height: 2.75rem;
   padding: 0.5rem 1rem;
@@ -212,7 +240,14 @@ select {
   line-height: 1.2;
   cursor: pointer;
 }
-button:hover:not(:disabled) {
+.button {
+  display: inline-block;
+  padding-block: 0.65rem;
+  text-align: center;
+  text-decoration: none;
+}
+button:hover:not(:disabled),
+.button:hover {
   background: var(--sea);
 }
 button.simulated {
@@ -222,11 +257,15 @@ button.simulated {
 button.simulated:hover:not(:disabled) {
   background: var(--wash);
 }
-button.next {
+button.next,
+button[aria-pressed="true"],
+.button.next {
   background: var(--ink);
   color: #fff;
 }
-button.next:hover:not(:disabled) {
+button.next:hover:not(:disabled),
+button[aria-pressed="true"]:hover,
+.button.next:hover {
   background: #2a424d;
 }
 button.simulated.next {
@@ -270,8 +309,15 @@ button.link:hover:not(:disabled) {
 .field .presets {
   grid-column: 1 / -1;
 }
-.reserve output {
+.simulated {
   color: var(--magenta);
+}
+.reserve output,
+.pace output {
+  color: var(--magenta);
+}
+.real-pace .pace output {
+  color: inherit;
 }
 
 input[type="range"] {
@@ -283,8 +329,12 @@ input[type="range"] {
   cursor: pointer;
   --track: var(--ink);
 }
-.reserve input[type="range"] {
+.reserve input[type="range"],
+.pace input[type="range"] {
   --track: var(--magenta);
+}
+.real-pace .pace input[type="range"] {
+  --track: var(--ink);
 }
 input[type="range"]::-webkit-slider-runnable-track {
   height: 4px;
@@ -368,27 +418,284 @@ input[type="range"]::-moz-range-thumb {
   font-size: 1.0625rem;
 }
 
-/* --- Rescue a loan --- */
+/* --- The first screen --- */
+
+.start {
+  display: grid;
+  gap: 1.25rem clamp(1.5rem, 4vw, 3.5rem);
+}
+.start-intro p {
+  max-width: 54ch;
+}
+.start-intro p + p {
+  margin-top: 0.75rem;
+}
+/* Once something is live it comes right after the heading, on every screen. Until then a phone shows first what there is to
+   do. */
+.start > h1 {
+  order: -3;
+}
+[data-live="yes"] .proof {
+  order: -2;
+}
+@media (max-width: 45rem) {
+  [data-live="no"] .start-intro {
+    order: -2;
+  }
+  [data-live="no"] .actions {
+    order: -1;
+  }
+}
+/* An inset of the chart. Dashed as long as nothing has been surveyed. */
+.proof {
+  padding: 0.875rem 1.125rem 1rem;
+  border: 2px solid var(--ink);
+  outline: 1px solid var(--ink);
+  outline-offset: 3px;
+}
+[data-live="no"] .proof {
+  border: 2px dashed var(--ink-2);
+  outline: 0;
+}
+.proof h2 {
+  font-size: 1.25rem;
+  letter-spacing: 0;
+}
+.proof p {
+  margin-top: 0.375rem;
+}
+.proof p:empty {
+  display: none;
+}
+.proof .note {
+  color: var(--ink-2);
+}
+.proof-check a {
+  display: inline-block;
+  padding: 0.5rem 1rem;
+  border: 1.5px solid var(--ink);
+  border-radius: 6px;
+  background: var(--ink);
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+}
+.proof-check a:hover {
+  background: #2a424d;
+}
+.proof dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem 1.25rem;
+  margin-top: 0.75rem;
+}
+.proof dt {
+  color: var(--ink-2);
+  font-size: 1.0625rem;
+  line-height: 1.2;
+}
+.proof dd {
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.proof dd a {
+  display: inline-block;
+  margin-right: 0.625rem;
+}
+[data-live="no"] .proof dd {
+  border-bottom: 1px dashed var(--ink-2);
+  color: var(--ink-2);
+  font-size: 1.1875rem;
+  font-weight: 400;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+}
+.start-figure svg {
+  display: block;
+  width: 100%;
+  height: 25rem;
+}
+.beats {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.625rem;
+}
+.beats button {
+  flex: 1 1 0;
+  padding-inline: 0.5rem;
+}
+#story-text {
+  min-height: 3.25rem;
+  margin-top: 0.625rem;
+}
+.start-figure figcaption {
+  max-width: 68ch;
+  margin-top: 0.375rem;
+  color: var(--ink-2);
+  font-size: 1.0625rem;
+  font-style: italic;
+}
+@media (min-width: 45.01rem) and (max-width: 59.99rem) {
+  .proof dl {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+@media (max-width: 45rem) {
+  #story-text {
+    min-height: 6.5rem;
+  }
+}
+@media (min-width: 60rem) {
+  .start {
+    grid-template: "figure title" auto "figure intro" auto "figure proof" auto "figure actions" 1fr / minmax(0, 1.18fr) minmax(0, 1fr);
+  }
+  [data-live="yes"] .start {
+    grid-template-areas: "figure title" "figure proof" "figure intro" "figure actions";
+  }
+  .start > h1 {
+    grid-area: title;
+  }
+  .start-intro {
+    grid-area: intro;
+  }
+  .proof {
+    grid-area: proof;
+    margin: 3px;
+  }
+  .actions {
+    grid-area: actions;
+    align-items: start;
+  }
+  .start-figure {
+    grid-area: figure;
+  }
+  .start-figure svg {
+    height: clamp(23rem, calc(100vh - 20rem), 40rem);
+  }
+}
+
+/* --- The real losses --- */
+
+.losses > p {
+  max-width: 66ch;
+  margin-top: 0.75rem;
+}
+.losses .two h3 {
+  margin-top: 1.75rem;
+}
+.losses .two h3:first-child {
+  margin-top: 0;
+}
+.losses .two h3 + p {
+  margin-top: 0.375rem;
+}
+.losses .two .plain {
+  margin-top: 0.5rem;
+}
+.fleet .field {
+  margin-top: 0.75rem;
+}
+.fleet svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 0.375rem;
+}
+.fleet line {
+  vector-effect: non-scaling-stroke;
+}
+/* A loan that is not covered lies askew on the sand. A solid boat owes USDT only. Every boat is a copy of one drawing and
+   takes its tilt from its group. */
+.symbols {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+#loan {
+  transform: rotate(var(--tilt, 0deg));
+}
+.fleet use {
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-width: 0.6;
+}
+.fleet .solid {
+  fill: var(--ink);
+  stroke: none;
+}
+.fleet g {
+  --tilt: -17deg;
+}
+.fleet .afloat {
+  --tilt: 0deg;
+}
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.25rem;
+}
+.fleet .key {
+  display: inline-block;
+  width: 1.75rem;
+  height: 1rem;
+  margin: 0;
+  vertical-align: -0.1em;
+}
+/* The middle of the handle stands under the shore. */
+input.share {
+  display: block;
+  width: calc(100% + 1.5rem);
+  margin: 0.25rem -0.75rem 0;
+}
+input.share:focus-visible {
+  outline-offset: -1px;
+}
+.marks {
+  margin-top: 0;
+  table-layout: fixed;
+}
+.marks :is(th, td) {
+  padding: 0;
+  border: 0;
+  color: var(--ink-2);
+  text-align: right;
+}
+.marks td {
+  color: var(--ink);
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.marks [scope="rowgroup"] {
+  padding-top: 0.5rem;
+  font-weight: 400;
+  text-align: left;
+}
+.fleet .outcome {
+  margin-top: 1rem;
+}
+.fleet .quiet {
+  margin-top: 0.25rem;
+}
+
+/* --- The simulator --- */
 
 .rescue {
   display: grid;
   gap: 1.5rem clamp(1.5rem, 4vw, 3.5rem);
+  margin-top: 1rem;
 }
-.rescue-intro p {
-  max-width: 52ch;
-  margin-top: 0.875rem;
+details > p {
+  max-width: 66ch;
 }
 .rescue-figure svg {
   display: block;
   width: 100%;
   height: 29rem;
-}
-.rescue-figure figcaption {
-  max-width: 62ch;
-  margin-top: 0.75rem;
-  color: var(--ink-2);
-  font-size: 1.0625rem;
-  font-style: italic;
 }
 .rescue-controls {
   display: grid;
@@ -431,16 +738,7 @@ input[type="range"]::-moz-range-thumb {
 
 @media (min-width: 60rem) {
   .rescue {
-    grid-template: "figure intro" auto "figure controls" 1fr / minmax(0, 1.32fr) minmax(0, 1fr);
-  }
-  .rescue-intro {
-    grid-area: intro;
-  }
-  .rescue-figure {
-    grid-area: figure;
-  }
-  .rescue-controls {
-    grid-area: controls;
+    grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr);
   }
   .rescue-figure svg {
     height: clamp(27rem, calc(100vh - 13.5rem), 43rem);
@@ -449,7 +747,7 @@ input[type="range"]::-moz-range-thumb {
 
 /* --- How it works --- */
 
-.how ol {
+.how > ol {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
   gap: 1.75rem 2rem;
@@ -457,19 +755,22 @@ input[type="range"]::-moz-range-thumb {
   list-style: none;
   counter-reset: step;
 }
-.how li {
+.how > ol > li {
   display: grid;
   grid-template-rows: auto 1fr auto;
   gap: 0.375rem;
   padding-top: 0.875rem;
-  border-top: 4px solid var(--magenta);
+  border-top: 4px solid var(--ink);
   counter-increment: step;
 }
-.how li:last-child {
-  border-color: var(--ink);
+.how > ol > li:has(.simulated) {
+  border-color: var(--magenta);
 }
 .how h3::before {
   content: counter(step) ". ";
+}
+.how > p {
+  margin-top: 1.25rem;
 }
 .tag {
   font-weight: 700;
@@ -482,9 +783,123 @@ input[type="range"]::-moz-range-thumb {
 
 .crash-intro p,
 .privacy > p,
-.checks > p {
+.lead {
   max-width: 66ch;
   margin-top: 0.875rem;
+}
+.measured {
+  margin-top: 1.75rem;
+}
+.measured:empty {
+  display: none;
+}
+.measured table {
+  font-variant-numeric: lining-nums tabular-nums;
+}
+#measured {
+  min-width: 46rem;
+}
+#warnings td:nth-child(2),
+#measured td:nth-child(5) {
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+#warnings td:nth-child(2) .simulated {
+  font-size: 1.1875rem;
+  font-weight: 400;
+}
+/* The bars run from the order on the left. The dashed line is the end of the gap. */
+.measured .scale {
+  width: 44%;
+  padding: 0;
+}
+#warnings .scale {
+  width: 52%;
+}
+.bars {
+  display: block;
+  width: 100%;
+  height: 2.75rem;
+  overflow: visible;
+}
+.bars line {
+  stroke: var(--coast);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+.bars rect {
+  transform: translateY(0.4rem);
+}
+.bars .arrive {
+  fill: var(--ink);
+}
+.bars .settle,
+.bars .own {
+  fill: #6fa8bb;
+}
+.bars .gap {
+  fill: var(--coast);
+}
+/* The colors of the two parts of a bar, over the names of what they measure. */
+#measured :is(.key-arrive, .key-settle) {
+  background: linear-gradient(var(--ink), var(--ink)) left 0 top 0.125rem / 1.5rem 0.3125rem no-repeat;
+}
+#measured .key-settle {
+  background-image: linear-gradient(#6fa8bb, #6fa8bb);
+}
+.measured > p {
+  max-width: 72ch;
+  margin-top: 0.75rem;
+}
+@media (max-width: 45rem) {
+  #measured {
+    min-width: 0;
+  }
+  .measured :is(table, thead, tbody) {
+    display: block;
+  }
+  .measured tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0 1rem;
+    padding-block: 0.5rem;
+    border-bottom: 1px solid var(--rule);
+  }
+  .measured thead {
+    display: none;
+  }
+  .measured tbody {
+    border-top: 2px solid var(--ink);
+  }
+  .measured :is(th, td) {
+    padding: 0;
+    border: 0;
+  }
+  .measured .scale,
+  #warnings .scale {
+    grid-column: 1 / -1;
+    width: auto;
+  }
+  #measured tbody :is(th, td:nth-child(5)) {
+    grid-row: 1;
+  }
+  #measured tbody td:nth-child(2) {
+    grid-column: 1 / -1;
+  }
+  #measured tbody td:nth-child(2)::before {
+    content: "Proven by: ";
+  }
+  #measured tbody td:nth-child(3)::before {
+    content: "To the box: ";
+  }
+  #measured tbody td:nth-child(4)::before {
+    content: "To the lower debt: ";
+  }
+  #measured tbody td:nth-child(n + 4) {
+    text-align: right;
+  }
 }
 .settings {
   display: grid;
@@ -597,6 +1012,9 @@ input[type="range"]::-moz-range-thumb {
   background: var(--magenta);
   color: #fff;
 }
+.real-pace #bar-pay {
+  background: var(--ink);
+}
 #bar-left {
   background: var(--shoal);
 }
@@ -604,6 +1022,130 @@ input[type="range"]::-moz-range-thumb {
   background: var(--land);
 }
 
+/* --- Can you tell what is left? --- */
+
+.tell > p,
+#answer > p {
+  max-width: 66ch;
+  margin-top: 0.875rem;
+}
+.decide,
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 27rem), 1fr));
+  gap: 1.5rem clamp(1.5rem, 4vw, 3.5rem);
+  margin-top: 1.5rem;
+}
+.decide svg,
+.pair svg {
+  display: block;
+  width: 100%;
+  height: 26rem;
+}
+.facts {
+  border-top: 2px solid var(--ink);
+}
+.facts > div {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  gap: 0 1rem;
+  padding-block: 0.4375rem;
+  border-bottom: 1px solid var(--rule);
+}
+.facts dt {
+  color: var(--ink-2);
+}
+.facts dd {
+  font-weight: 700;
+}
+.facts .none {
+  color: var(--magenta);
+}
+.decide .quiet {
+  margin-top: 0.75rem;
+}
+.question {
+  margin-top: 1.25rem;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+.choices button {
+  flex: 1 1 9rem;
+}
+#answer-text {
+  min-height: 1.7rem;
+  margin-top: 0.75rem;
+}
+#answer {
+  margin-top: 1rem;
+  scroll-margin-block: 3rem;
+}
+.pair figcaption {
+  margin-top: 0.625rem;
+}
+#answer table {
+  min-width: 44rem;
+}
+#answer .quiet {
+  max-width: 72ch;
+}
+#exact td {
+  font-variant-numeric: lining-nums tabular-nums;
+}
+/* The whole trail. What our own run leaves stands in places that are dashed until there is something in them. */
+.trail > h3 {
+  margin-top: 1.25rem;
+}
+.trail > p {
+  max-width: 72ch;
+  margin-top: 0.75rem;
+}
+.trail table {
+  min-width: 62rem;
+}
+.trail .place + .place {
+  font-weight: 700;
+}
+@media (min-width: 45.01rem) {
+  .trail th[scope="row"] {
+    width: 13%;
+  }
+  .trail .place {
+    width: 27%;
+  }
+  .trail .place + .place {
+    width: 14%;
+  }
+}
+.trail td p + p:not(:empty) {
+  margin-top: 0.375rem;
+}
+[data-live="no"] .trail .place p:not(:empty) {
+  padding: 0.375rem 0.625rem;
+  border: 2px dashed var(--ink-2);
+  font-weight: 400;
+}
+#model-title {
+  margin-top: 3.5rem;
+}
+.assume {
+  margin-top: 1.75rem;
+}
+.assume legend {
+  font-weight: 700;
+}
+#ruled-out {
+  align-self: center;
+  padding: 1.5rem;
+  border: 2px dashed var(--ink-2);
+}
 /* --- Tables --- */
 
 .scroll {
@@ -630,36 +1172,8 @@ thead td {
 tbody th {
   font-weight: 700;
 }
-.real td:nth-child(2) {
-  white-space: nowrap;
-}
-.real tr.simulated td:nth-child(2) {
-  color: var(--magenta);
-  font-weight: 700;
-}
-.real table,
 .privacy table {
-  min-width: 42rem;
-}
-@media (max-width: 45rem) {
-  .real table {
-    min-width: 0;
-    border-top: 2px solid var(--ink);
-  }
-  .real thead {
-    display: none;
-  }
-  .real :is(table, tbody, tr, th, td) {
-    display: block;
-  }
-  .real tr {
-    padding-block: 0.625rem;
-    border-bottom: 1px solid var(--rule);
-  }
-  .real :is(th, td) {
-    padding: 0;
-    border: 0;
-  }
+  min-width: 62rem;
 }
 #summary {
   min-width: 40rem;
@@ -677,16 +1191,6 @@ summary {
   font-weight: 700;
   cursor: pointer;
 }
-.limits {
-  max-width: 72ch;
-  margin-top: 2.25rem;
-}
-.limits ul {
-  display: grid;
-  gap: 0.5rem;
-  margin-top: 0.75rem;
-  padding-left: 1.125rem;
-}
 
 pre {
   margin: 1.25rem 0 0;
@@ -699,19 +1203,24 @@ pre {
 pre span {
   color: var(--ink-2);
 }
+/* An answer may be longer than its place. */
+pre:has([data-text]) {
+  white-space: pre-wrap;
+}
 
 /* --- Drawings. Lines and lettering follow the chart: italics for water, upright for land --- */
 
+/* Lettering stops growing where it would run into itself. The words beside each drawing say the same, and go on growing. */
 svg text {
   fill: var(--ink);
-  font-size: 1.0625rem;
+  font-size: min(1.0625rem, 20px);
 }
 svg .big {
-  font-size: 1.375rem;
+  font-size: min(1.375rem, 25px);
   font-weight: 700;
 }
 svg .small {
-  font-size: 1rem;
+  font-size: min(1rem, 18px);
 }
 svg .water {
   font-style: italic;
@@ -751,14 +1260,15 @@ svg .on-dark {
   fill: var(--magenta);
   fill-opacity: 0.14;
 }
+.f-shade {
+  fill: var(--ink);
+  fill-opacity: 0.14;
+}
 .f-none {
   fill: none;
 }
 .f-sail {
   fill: #fff;
-}
-.s-ink {
-  stroke: var(--ink);
 }
 .s-thin {
   stroke: var(--ink);
@@ -797,4 +1307,253 @@ svg .on-dark {
   stroke: var(--paper);
   stroke-width: 4px;
   stroke-linejoin: round;
+}
+
+/* --- On a phone these tables become blocks --- */
+
+.losses .scroll table {
+  min-width: 44rem;
+}
+@media (max-width: 45rem) {
+  .fleet .outcome {
+    min-height: 3.25rem;
+  }
+  .decide svg,
+  .pair svg {
+    height: 22rem;
+  }
+  :is(.losses .scroll, .trail .scroll, #answer .scroll:not(details *)) table {
+    min-width: 0;
+    border-top: 2px solid var(--ink);
+  }
+  :is(.losses .scroll, .trail .scroll, #answer .scroll:not(details *)) thead {
+    display: none;
+  }
+  :is(.losses .scroll, .trail .scroll, #answer .scroll:not(details *)) :is(table, tbody, tr, th, td) {
+    display: block;
+  }
+  :is(.losses .scroll, .trail .scroll, #answer .scroll:not(details *)) tr {
+    padding-block: 0.75rem;
+    border-bottom: 1px solid var(--rule);
+  }
+  :is(.losses .scroll, .trail .scroll, #answer .scroll:not(details *)) :is(th, td) {
+    padding: 0;
+    border: 0;
+  }
+  :is(.losses .scroll, .trail .scroll, #answer .scroll:not(details *)) td {
+    margin-top: 0.25rem;
+  }
+  :is(.losses .scroll, .trail .scroll, #answer .scroll:not(details *)) td::before {
+    content: attr(data-label) " ";
+    color: var(--ink-2);
+  }
+  pre {
+    white-space: pre-wrap;
+  }
+  /* What a command does stands under it, and not in what is left of its line */
+  pre span:not([data-clone])::before {
+    content: "\a";
+  }
+}
+.two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: 2rem clamp(2rem, 5vw, 4rem);
+  margin-top: 1.75rem;
+}
+.two h3 + :is(dl, ul) {
+  margin-top: 0.75rem;
+}
+.kinds {
+  display: grid;
+  align-content: start;
+  border-top: 2px solid var(--ink);
+}
+.kinds > div {
+  display: grid;
+  grid-template-columns: 7rem 1fr;
+  gap: 0.25rem 1rem;
+  padding-block: 0.625rem;
+  border-bottom: 1px solid var(--rule);
+}
+.kinds dt {
+  font-weight: 700;
+}
+.kinds .simulated dd {
+  color: var(--ink);
+}
+.two ul {
+  display: grid;
+  align-content: start;
+  gap: 0.625rem;
+  padding-left: 1.125rem;
+}
+.real > p {
+  margin-top: 1rem;
+}
+p > code {
+  white-space: nowrap;
+}
+code {
+  font: 400 0.9em/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+
+/* --- For judges --- */
+
+.minute h1 {
+  font-size: clamp(2rem, 1.5rem + 1.8vw, 2.875rem);
+}
+.minute ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 1.5rem 2rem;
+  margin-top: 1.75rem;
+  list-style: none;
+}
+.minute li {
+  padding-top: 0.75rem;
+  border-top: 4px solid var(--ink);
+}
+.minute li h3 {
+  font-size: 1.375rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1.2;
+}
+.minute li p {
+  margin-top: 0.375rem;
+}
+main > section.check,
+main > section.claims,
+main > section.ready,
+main > .minute + section {
+  margin-top: clamp(3rem, 7vw, 5.5rem);
+}
+.check h3 {
+  margin-top: 2rem;
+}
+.check h3:first-child {
+  margin-top: 0;
+}
+.check h3 + p,
+.check p + p,
+.check pre + p {
+  margin-top: 0.75rem;
+}
+.check .quiet {
+  margin-top: 1rem;
+}
+.answers {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  padding: 0 !important;
+  list-style: none;
+}
+.answers li {
+  padding-left: 0.875rem;
+  border-left: 5px solid var(--ink);
+  overflow-wrap: anywhere;
+}
+.answers strong::after {
+  content: ".";
+}
+.answers .open {
+  border-left-style: dotted;
+}
+.answers .wrong {
+  border-color: var(--magenta);
+}
+.answers .wrong strong {
+  color: var(--magenta);
+}
+#answers h4 {
+  margin: 1.25rem 0 0;
+  font-size: 1.1875rem;
+}
+#answers .outcome {
+  margin-top: 1rem;
+}
+.claims h3 {
+  margin-top: 2.5rem;
+}
+.criterion {
+  margin-top: 0.25rem;
+  color: var(--ink-2);
+  font-style: italic;
+}
+.claims table {
+  min-width: 58rem;
+  table-layout: fixed;
+}
+.claims th:nth-child(1) {
+  width: 42%;
+}
+.claims th:nth-child(2) {
+  width: 13%;
+}
+.claims th:nth-child(4) {
+  width: 24%;
+}
+.claims td:nth-child(2) {
+  font-weight: 700;
+}
+.claims td span:not(.simulated) {
+  display: block;
+  margin-top: 0.125rem;
+  color: var(--ink-2);
+}
+.claims > .quiet {
+  margin-top: 1.25rem;
+}
+.ready .two ul {
+  margin-top: 0.75rem;
+}
+.plain {
+  display: grid;
+  gap: 0.375rem;
+  max-width: 72ch;
+  margin-top: 1.5rem;
+  padding-left: 1.125rem;
+}
+/* On a phone every claim is a block of its own. */
+@media (max-width: 45rem) {
+  .claims table {
+    min-width: 0;
+    border-top: 2px solid var(--ink);
+  }
+  .claims thead {
+    display: none;
+  }
+  .claims :is(table, tbody, tr, th, td) {
+    display: block;
+    width: auto !important;
+  }
+  .claims tr {
+    padding-block: 0.75rem;
+    border-bottom: 1px solid var(--rule);
+  }
+  .claims :is(th, td) {
+    padding: 0;
+    border: 0;
+  }
+  .claims td {
+    margin-top: 0.25rem;
+  }
+}
+
+/* Only ever seen in our own tests. */
+.test-data {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 9;
+  padding: 0.5rem 1rem;
+  background: repeating-linear-gradient(-45deg, #ffd84d 0 1.5rem, #ffe68a 1.5rem 3rem);
+  border-top: 3px solid var(--ink);
+  font-size: 1.25rem;
+  font-weight: 800;
+  text-align: center;
 }

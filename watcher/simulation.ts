@@ -1,5 +1,5 @@
 // Offline adapters only. None of the identifiers below is a wallet address or receipt for a real payment.
-import { LoanWatcher, prepareSwap, reserveValue, WAD, ZATS } from "./health.ts";
+import { LoanWatcher, prepareSwap, reserveValue, STANDARD, WAD, ZATS } from "./health.ts";
 import { depositRequest, type NoirWallet, shieldedFunding } from "./noir.ts";
 import { BSC_USDT, type Clock, oneClick, type Transport } from "./oneclick.ts";
 import { historyStart, initialDebt, lowThrough, observations, snapshot, timing } from "./replay.ts";
@@ -35,7 +35,7 @@ export class MockNoir implements NoirWallet {
   }
 }
 
-function trigger(
+function watch(
   watcher: LoanWatcher,
   clock: SimClock,
   liquidationPrice: number,
@@ -61,13 +61,11 @@ function finish(
   key: string,
   amount: bigint,
   receivedAt: number,
-  deadlineMs: number,
   worst: ReturnType<typeof timing>["worst"],
 ) {
   const margin = worst.liquidation - receivedAt;
   if (margin <= 0) throw Error("Settlement too late");
   const atSettlement = snapshot(receivedAt, lowThrough(receivedAt), worst.liquidationPrice);
-  if (atSettlement.observedAt >= deadlineMs) throw Error("Settlement deadline expired");
   // One second is one block here, and every payout is smaller than the debt.
   watcher.reconcile(key, "SUCCESS", { token: BSC_USDT, amount, to: BOX, block: receivedAt });
   watcher.settled(key, { repaid: amount, returned: 0n, block: receivedAt });
@@ -87,17 +85,17 @@ function finish(
       remaining: remaining.toString(),
       liquidity: liquidity.toString(),
       settledAt: String(historyStart / 1000 + receivedAt),
-      deadline: String(deadlineMs / 1000),
+      deadline: String(historyStart / 1000 + receivedAt + 60), // as bnb.ts sets it, when it calls the box
       unassistedThreshold: String(historyStart / 1000 + worst.liquidation),
     },
   };
 }
 
-// An exact Agent deposit, a private swap at 1.20, a prepared USDT withdrawal at 1.10.
-// This mock assumes no spread or fee. 25–35 s is an external estimate for the withdrawal leg only.
-export async function simulateWarm(seconds: number) {
+// An exact Agent deposit, a private swap at 1.20, and a prepared USDT withdrawal at the watcher's own trigger or at 1.10.
+// This mock assumes no spread or fee. How long a live payout took is in web/evidence/rescues.js.
+export async function simulateWarm(seconds: number, trigger: "1.15" | "1.1" = "1.15") {
   if (!Number.isSafeInteger(seconds) || seconds < 0) throw Error("Invalid settlement delay");
-  const { cases, worst } = timing("1.1");
+  const { cases, worst } = timing(trigger);
   const clock = new SimClock();
   const wallet = new MockNoir();
   const funding = shieldedFunding(wallet, clock, new Set());
@@ -112,10 +110,11 @@ export async function simulateWarm(seconds: number) {
     },
   }, BigInt(deposit.amount));
 
-  const watcher = new LoanWatcher(BOX, "warm");
+  const pay = trigger === "1.1" ? 110n : STANDARD.pay;
+  const watcher = new LoanWatcher(BOX, "warm", undefined, { policy: { ...STANDARD, pay } });
   let zecBalance = BigInt(deposit.amount);
   let usdtBalance = 0n;
-  const request = trigger(watcher, clock, worst.liquidationPrice, () => usdtBalance, () => {
+  const request = watch(watcher, clock, worst.liquidationPrice, () => usdtBalance, () => {
     const swap = prepareSwap(swapZats, price, { min_amount_out: (swapZats * price / ZATS).toString() });
     const sold = BigInt(swap.amount);
     if (sold > zecBalance) throw Error("Not enough ZEC");
@@ -127,7 +126,6 @@ export async function simulateWarm(seconds: number) {
     throw Error("Withdrawal was not requested");
   }
   if (clock.now() !== historyStart + worst.touch * 1000) throw Error("Trigger drift");
-  const deadline = clock.now() + 60_000;
   const amount = BigInt(request.body.amount_out);
   if (BigInt(request.body.max_amount_in) > usdtBalance) throw Error("Not enough USDT");
   usdtBalance -= amount; // no fee in this mock, so the rest of the ceiling never leaves the balance
@@ -137,7 +135,6 @@ export async function simulateWarm(seconds: number) {
     request.order.key,
     amount,
     (clock.now() - historyStart) / 1000,
-    deadline,
     worst,
   );
   const returnLeg = await funding.returnRequest(zecBalance);
@@ -156,7 +153,7 @@ export async function simulateCold() {
   const clock = new SimClock();
   const wallet = new MockNoir();
   const watcher = new LoanWatcher(BOX, "cold");
-  const request = trigger(watcher, clock, worst.liquidationPrice, () => reserveValue(swapZats, price));
+  const request = watch(watcher, clock, worst.liquidationPrice, () => reserveValue(swapZats, price));
   if (clock.now() !== historyStart + worst.touch * 1000) throw Error("Trigger drift");
   if (request.kind !== "cold") throw Error("Cold trigger was missed");
   const started = clock.now();
@@ -201,7 +198,7 @@ export async function simulateCold() {
   if (status !== "SUCCESS") throw Error("Cold payout unresolved");
   const receivedAt = (clock.now() - historyStart) / 1000;
   return {
-    ...finish(watcher, request.order.key, output, receivedAt, quote.deadlineMs, worst),
+    ...finish(watcher, request.order.key, output, receivedAt, worst),
     cases,
     walletPayments: wallet.payments.length,
   };

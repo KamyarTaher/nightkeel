@@ -2,6 +2,7 @@ spike/cache/
 spike/out/
 spike/broadcast/
 watcher/.deno/
+watcher/.state/
 node_modules/
 .env
 .env.*

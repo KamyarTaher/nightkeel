@@ -1,0 +1,20 @@
+USDT through NEAR's Omni Bridge on BNB Chain, 30 December 2026 23:20 to 31 December 2026 00:56 UTC (1.6 hours)
+
+Bridge   0x073C8a225c8Cf9d3f9157F5C1a1DbE02407f5720, as named in https://github.com/Near-One/omni-bridge
+USDT     0x55d398326f99059fF775485246999027B3197955
+Blocks   142454549 to 142467356
+
+                             transfers   different addresses
+paid out by the bridge             148         128
+paid into the bridge               200         198
+
+                             below 10 USDT   10 to 1,000   above 1,000
+paid out by the bridge                  26           112            10
+paid into the bridge                    61           129            10
+
+What this is for: a payout of Nightkeel would come out of this address like all the others. It does not show who ordered it.
+What it does not say: that a payout cannot be traced. Amount and time can still match a deposit.
+
+How it was read: eth_getLogs for the Transfer event of USDT, once with the bridge as sender and once as recipient, from
+https://bsc-rpc.publicnode.com, 4,000 blocks at a time while they were at most an hour old. Only one of the free public nodes
+that we tried hands out such lists, so no second node confirms the count. Anyone can count the last hour the same way.

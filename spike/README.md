@@ -1,6 +1,6 @@
 # Nightkeel contracts and functional checks
 
-Use `forge test -vv` here for all 40 tests, including ten on a local fork of the current BSC Venus Core Pool. The only network dependency is a read-only public RPC. Run `forge test --offline --no-match-contract RescueForkTest -vv` for the 30 local tests. Reproduce the extended randomized checks with the following command.
+Use `forge test -vv` here for all 42 tests, including ten on a local fork of the current BSC Venus Core Pool. The only network dependency is a read-only public RPC. Run `forge test --offline --no-match-contract RescueForkTest -vv` for the 32 local tests. Reproduce the extended randomized checks with the following command.
 
 ```sh
 FOUNDRY_INVARIANT_RUNS=256 FOUNDRY_INVARIANT_DEPTH=64 forge test --offline --no-match-contract RescueForkTest --fuzz-runs 1024 -vv
@@ -32,7 +32,7 @@ Yes. This is the feasibility test for Nightkeel, not production code. Unaudited,
 `src/RescueBox.sol` holds two small contracts:
 
 - **RescueBox**: one per borrower and market. Money leaves in two ways only: into that borrower's loan, or to the borrower.
-- **RescueBoxFactory**: gives every box an address before the box exists, so BNB Chain shows nothing until the first rescue.
+- **RescueBoxFactory**: gives every box an address before the box exists, so nothing has to be deployed before the first rescue. Anyone can still create an empty box earlier, and it says nothing about a reserve.
 
 `test/RescueFork.t.sol` runs against the real Venus Core Pool and the real USDT, on a fork of BNB Chain mainnet. Only the BNB price is moved.
 

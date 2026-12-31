@@ -1,0 +1,82 @@
+The losses of 4 and 5 December 2026, and what a reserve could have covered
+Read and computed on 31 December 2026 from public sources, without a key and without a transaction.
+
+This file and december.js hold counts and sums, in a few broad groups. They name no borrower. That is a courtesy and no
+secret: anyone can list the accounts of these liquidations at Venus.
+
+Three commands build these figures again. They need Node 24 and no key, and they print no address:
+
+  node web/recount.mjs        Part 1. About half a minute
+  node web/activity.mjs       Part 2, its first figure. About a minute
+  node web/model-loans.mjs    Part 3, and the warnings of part 4. One to two minutes
+
+
+1. COUNTED. Losses, and a gap between payouts
+
+  Window      4 December 2026, 12:00 UTC, and the 30 hours after it
+  Source      Venus's public API, https://api.venus.io/liquidations. All of its liquidations in this window are also in the
+              event logs of BNB Chain. The values in USD are Venus's own
+  Loss        The collateral that was taken from an account, less the debt that was repaid for it. It is what the borrower
+              lost, and not what a liquidator earned
+  Found       1,301 accounts were liquidated. 114 of them lost 1,000 USD or more each, 1,292,106 USD together
+
+  Gap         NEAR's Omni Bridge on BNB Chain is 0x073C8a225c8Cf9d3f9157F5C1a1DbE02407f5720, as named in
+              https://github.com/Near-One/omni-bridge. It sent USDT or USDC in block 137465928 (23:19:56 UTC) and next in
+              block 137467307 (23:30:18 UTC), about ten minutes later. The command asks for both times and for the transfers
+              between them. That no other gap from 4 December 11:00 to 5 December 18:00 UTC was as long is from our own list
+              of these transfers. The next one was about nine minutes. The chain does not say why. It was one night, in two
+              tokens, and it says nothing about other nights
+
+
+2. COUNTED. Repayments and top-ups
+
+  Before      90 of the 114 accounts had no recorded repayment and no recorded supply in the six hours before their first
+              liquidation. 17 had a repayment and 9 a supply, two of them both. Counted in two ways with the same result:
+              from Venus's event logs, and from the state of BNB Chain every five minutes. The command does the second. It
+              sees a repayment as less debt and a supply as more collateral, in the markets that the account had entered.
+              What was undone within the same five minutes it does not see
+  Repaid      139 accounts had 10,000 USD or more repaid within the window and before any liquidation. 5 of them lost 100 USD
+              or more in liquidations all the same. A repayment inside a liquidation does not count. A repayment by somebody
+              else does. This is our own count from the event logs, and no command here makes it again
+  Not shown   Who acted, why, or whether anybody was awake. Other wallets and failed attempts are not seen
+
+
+3. MODELED. What a reserve could have covered, for real loans
+
+  Loans       What each of the 114 accounts owed and had as collateral at noon UTC on 4 December, read from the state of BNB
+              Chain at that block
+  Prices      Venus's own price oracle, once a minute for 30 hours. Some markets gave no price in some of these minutes.
+              Then the last one was carried forward
+  Health      Collateral times the liquidation threshold of its market, divided by the debt
+  Control     A loan counts only if this health is within 3% of 1.00 in the minute of its first real liquidation, or in the
+              minute before or after. That is so for 99 of the 114. It shows that the model is near, not that it repeats the
+              liquidation. The other 15 are left out
+  Reserve     The largest shortfall of a loan in these 30 hours, in percent of its debt at noon
+
+      Reserve, up to this percent of the debt        5     10     15     20
+      Shortfall covered, of all 99 loans            10     39     73     99
+      Of the 46 that owed USDT and nothing else      4     16     30     46
+
+  Assumed     1. Positions stay as they were at noon. In truth borrowers borrowed, repaid and moved collateral
+              2. Interest is not counted
+              3. A missing price is carried forward
+              4. The money arrives in full and in time
+  Not shown   That any of these loans would have been saved, by Nightkeel or by others. Orders, delays, limits, fees and
+              what each owner could have set aside are not in this model. Nightkeel handles a loan only if USDT is its one
+              debt. That was so for 46 of the 99 at noon, Venus's own VAI included. They lost 600,901 USD together
+
+
+4. MODELED. How early an order has to leave
+
+  Loans       The 20 of the 99 that stood above health 1.15 at noon. The same 20 for both thresholds
+  Warning     From the last minute in which the health of a loan falls below the threshold, and stays there, to its first
+              real liquidation
+  In time     NEAR's bridge sent USDT or USDC to somebody, at least 60 seconds after that minute and at least 10 seconds
+              before the liquidation. None of these payouts was ours. It is a sign that the bridge worked
+
+      Order at health      Bridge paid somebody in time      Shortest warning
+           1.10                    17 of 20                  about 2 minutes
+           1.15                    20 of 20                  over 30 minutes
+
+  Not shown   That an order of ours would have been paid, or that 1.15 is the best threshold. 20 loans of one night suggest
+              an earlier order, and no more. Our own time stands in the table of the page, and only once it is measured

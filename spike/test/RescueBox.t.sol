@@ -46,7 +46,8 @@ contract RescueBoxTest is VenusFixture {
         assertEq(token.balanceOf(alice), 0);
     }
 
-    /// @dev verify.sh regenerates the exact 35-second replay in memory before running this test.
+    /// @dev verify.sh regenerates this replay in memory before running this test. It settles 35 seconds after the
+    /// trigger, a moment chosen for the test.
     function test_watcherReplaySettlesAtMeasuredLiquidity() public {
         string memory replay = vm.readFile("test/fixtures/settlement.json");
         uint256 debt = vm.parseJsonUint(replay, ".debt");
@@ -54,7 +55,7 @@ contract RescueBoxTest is VenusFixture {
         uint256 floor = vm.parseJsonUint(replay, ".liquidity");
         uint256 deadline = vm.parseJsonUint(replay, ".deadline");
         vm.warp(vm.parseJsonUint(replay, ".settledAt"));
-        assertEq(deadline - block.timestamp, 25);
+        assertEq(deadline - block.timestamp, 60);
         assertEq(vm.parseJsonUint(replay, ".unassistedThreshold") - block.timestamp, 120);
         market.loan(alice, debt, 0);
         controller.setWeighted(alice, vm.parseJsonUint(replay, ".weighted"));
@@ -134,6 +135,32 @@ contract RescueBoxTest is VenusFixture {
         assertEq(vm.computeCreate2Address(bytes32(0), initCodeHash, address(factory)), box);
         assertEq(address(factory.open(alice, market)), box);
         assertGt(box.code.length, 0);
+    }
+
+    /// @dev A box says nothing about a reserve. Anyone can create one for any loan, empty, and a later payout still works.
+    function test_anyoneCanOpenAnEmptyBoxThatProvesNothing() public {
+        vm.recordLogs();
+        vm.prank(keeper);
+        assertEq(address(factory.open(alice, market)), box);
+        assertEq(vm.getRecordedLogs().length, 0);
+        assertGt(box.code.length, 0);
+        _untouched(0);
+        (uint256 paid,) = _rescue(5 ether);
+        assertEq(paid, 5 ether);
+    }
+
+    /// @dev What a refused checked call leaves in the box waits for the borrower only until someone settles it.
+    function test_refusedMoneyCanBeSettledBeforeTheBorrowerReclaims() public {
+        controller.setFall(alice, 5000);
+        token.mint(box, 200 ether);
+        vm.expectRevert(abi.encodeWithSelector(RescueBox.LiquidityCheckFailed.selector, 0, 0, 175 ether));
+        factory.rescueChecked(alice, market, 200 ether, 0, block.timestamp + 1);
+        vm.prank(keeper);
+        factory.rescue(alice, market);
+        vm.prank(alice);
+        assertEq(RescueBox(box).reclaim(), 0);
+        assertEq(token.balanceOf(alice), 0);
+        assertEq(market.borrowBalanceStored(alice), 800 ether);
     }
 
     function test_separateBorrowersSameMarket() public {
