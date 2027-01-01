@@ -2,7 +2,7 @@
 
 **Nightkeel watches a Venus loan and requests a repayment from a confidential NEAR Intents reserve as liquidation approaches.**
 
-> <!-- proof -->**On 31 December 2026, Nightkeel repaid 3.0695 USDT of a real loan of ours on Venus, from a confidential NEAR Intents balance:** [payout](https://bscscan.com/tx/0xc6345f586411e1596538a955e897544ecec76b3f649c3dff2cb46929e4f829b9), [repayment](https://bscscan.com/tx/0xc0e9a2ba871f567adccc3ab55969f25541345863d5c48f256ca473f3f3d7dd78). Healthy loan. We raised the trigger for this drill. The debt fell from 10.00 USDT to 6.9304 USDT, and the health of the loan rose from 1.83 to 2.64. The standard rule orders at health 1.15. Venus, BNB Chain and NEAR's signed log agree. From our order to the lower debt: 31 s. Amounts and health are rounded down. Timing starts on our watcher’s clock. The contracts are not audited.<!-- /proof -->
+> <!-- proof -->**On 1 January 2027, Nightkeel repaid 0.13 USDT of a real loan of ours on Venus, from a confidential NEAR Intents balance:** [payout](https://bscscan.com/tx/0xd436d1488a544cae62f17073ee48243b621644c594ffd45de662f016e38c40ab), [repayment](https://bscscan.com/tx/0x3ff99246309f1e1e0770de1caa3c964f77bccb0db5773a44dc07d216213620d5). Our daily rescue. The fall is simulated. The loan, the payout and the repayment are real. The debt fell from 6.9312 USDT to 6.8012 USDT, and the health of the loan rose from 2.45 to 2.50. The standard rule orders at health 1.15. Venus, BNB Chain and NEAR's signed log agree. From our order to the lower debt: 29 s. Amounts and health are rounded down. Timing starts on our watcher’s clock. The contracts are not audited.<!-- /proof -->
 
 <!-- loss -->On 4 and 5 December 2026, **114 borrowers on Venus lost 1,000 USD or more each in liquidations, 1.29 million USD together.** 90 of these accounts had no recorded repayment or top-up in the six hours before. We could model 99 loans. Assuming timely payment, 20% of each debt covered its largest shortfall. Only 46 owed USDT alone, as Nightkeel requires.<!-- /loss -->
 
@@ -22,7 +22,7 @@
 | `node web/recount.mjs` | <!-- recount -->The 114 borrowers, the 1.29 million USD and a gap of 10 minutes between two payouts of NEAR's bridge, counted again from public data<!-- /recount --> |
 | `node web/model-loans.mjs`, one to two minutes | <!-- model -->Our model of the real loans, built again from Venus's API and from what BNB Chain held at noon that day<!-- /model --> |
 | `node web/activity.mjs`, about a minute | <!-- activity -->The 90 accounts with no recorded repayment or top-up, sampled every five minutes for six hours before liquidation<!-- /activity --> |
-| `node tools/rescue-record.mjs check` | <!-- check -->“Entry 1: complete”, from two BNB Chain nodes, Venus's own event and NEAR's signed log<!-- /check --> |
+| `node tools/rescue-record.mjs check` | <!-- check -->“Entry 1: complete”, “Entry 2: complete”, from two BNB Chain nodes, Venus's own event and NEAR's signed log<!-- /check --> |
 | `node web/loan.mjs check`, `node web/trail.mjs check` | Our own loan before and after each repayment, and the public trail of the reserve, read again from two nodes |
 | `bash verify.sh` | The tests of the contracts, the watcher and the page that need no network. `--fork` adds ten on the real Venus |
 
@@ -39,7 +39,7 @@ The `node` commands need Node 24 and nothing else: no package, no key, no wallet
 | 4 | On 4 and 5 December 2026, 114 borrowers on Venus lost 1,000 USD or more each in liquidations, 1.29 million USD together | Counted | [recount.mjs](web/recount.mjs) | `node web/recount.mjs`: both figures, from Venus's API |
 | 5 | In our model of 99 of these loans, a reserve of 5, 10, 15 or 20% of the debt covers the largest shortfall of 10, 39, 73 or 99. 46 of them owed USDT only | Modeled | [model-loans.mjs](web/model-loans.mjs) | `node web/model-loans.mjs`: the whole model, built again from public sources in one to two minutes |
 | 6 | The standard rule requests payment at health 1.15. On the night of 4 December, NEAR's bridge on BNB Chain made no payout in USDT or USDC for 10 minutes | Counted | [health.ts](watcher/health.ts) | `node web/recount.mjs`: the gap, not the choice of 1.15 |
-| 7 | Nightkeel repaid part of a real loan on Venus: 3.0695 USDT on 31 December 2026. This was a loan of our own. Healthy loan. We raised the trigger for this drill. | Live | [rescues.js](web/evidence/rescues.js) | `node tools/rescue-record.mjs check`: both nodes and Venus's own event |
+| 7 | Nightkeel repaid part of a real loan on Venus: 0.13 USDT on 1 January 2027. This was a loan of our own. Our daily rescue. The fall is simulated. The loan, the payout and the repayment are real. | Live | [rescues.js](web/evidence/rescues.js) | `node tools/rescue-record.mjs check`: both nodes and Venus's own event |
 | 8 | Before its first start the watcher checks the contract, the loan, NEAR's rules for the account and a dry payout. If one of them fails, it orders nothing | Tested, with stand-ins | [live.ts](watcher/live.ts) | `node --test watcher/test/live.test.ts`: each refusal, offline |
 | 9 | Interrupted at each write and at each request in our tests, the watcher still orders one payout and makes one repayment | Tested, with stand-ins | [resume.test.ts](watcher/test/resume.test.ts) | `node --test watcher/test/resume.test.ts`: these interruptions, offline |
 | 10 | If Venus pauses repayments, the borrower can take the money out of the box, as long as nobody has repaid the loan with it | Tested on a copy of BNB Chain | [RescueFork.t.sol](spike/test/RescueFork.t.sol) | `bash verify.sh --fork`: the contracts on the real Venus, read-only |
@@ -69,7 +69,7 @@ NEAR says of its confidential balances: ["It is access control, not cryptography
 
 ## Not ready, and not promised
 
-- <!-- limit -->This small repayment on a loan of our own does not establish performance in a crash. Healthy loan. We raised the trigger for this drill. The contracts are not audited.<!-- /limit -->
+- <!-- limit -->The 2 live repayments were small and all on a loan of our own. The first drill used a raised trigger. Later runs have their own labels. These results do not establish performance in a crash. The contracts are not audited.<!-- /limit -->
 - A rescue can be late, Venus can pause repayments, and prices can fall faster than they did that night. The loan can then be liquidated.
 - NEAR's Agent API is experimental. It can be down, and money in it can be lost.
 - We do not monitor other people’s loans. The standalone watcher needs a machine that stays on and your own NEAR partner key. It has no built-in stop alert. Failed orders need human attention.

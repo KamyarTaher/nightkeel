@@ -4,6 +4,29 @@
 //   path     the hashes that lead from the receipt to that state of the log, in base64
 // web/chain.js checks all three without asking anyone. Empty means that no live rescue has run.
 globalThis.NightkeelReceipts = {
+  "0xd436d1488a544cae62f17073ee48243b621644c594ffd45de662f016e38c40ab": {
+    "receipt": {
+      "version": 1,
+      "origin": "api.agentsonintents.com/log",
+      "leaf_index": "24663",
+      "opening": "near-intents-agent-api/audit/v1\n{\"action\":\"execute.receipt\",\"createdAt\":\"2027-01-01T09:37:11.794Z\",\"evidenceHash\":\"1eef6d7ebdc7f3abfb74c7f94b6e5014999f2ce2be894dc77e830d799a545fff\",\"resourceId\":\"op_prNKhk6IWpVPlz9onAuSrrKHe9C8oaXDvtC1VVhvu2E\",\"salt\":\"X1CxSTPIoEVMndXONDmR6/Uy+pIV8C4qH/JiuSLcvbQ=\"}",
+      "terms": "{\"amount_out\":\"130000000000000000\",\"asset\":\"nep141:bnb-0x55d398326f99059ff775485246999027b3197955.omdep.near\",\"chain\":\"bsc\",\"confidential\":true,\"destination_tx_hash\":\"0xd436d1488a544cae62f17073ee48243b621644c594ffd45de662f016e38c40ab\",\"intent_hash\":\"DPGfQt8uzLWh1ztNqZgyT4kCa8B4AkyjuTKeRruadbnE\",\"max_amount_in\":\"142775062508617913\",\"recipient\":\"0xa3f907c5e9b5a165a040f7f0da40989a0c986f86\",\"reference\":\"nk-87d9d4175a7d405e96ed813e471567ec06191db88e52e1533d972e875bf08d24\",\"type\":\"withdraw\"}"
+    },
+    "head": {
+      "payload": "{\"nonce\":\"a02ea54b52515c35486238f4a5659645f6928dc51062f70e2b6c934a33a8338d\",\"checkpoint\":\"api.agentsonintents.com/log\\n24665\\npiKAnT7L5Mo6wWxhl/RF00UsRu3uXvM48MVBaZA9X3U=\\n\"}",
+      "signature": "mqN+fQ+C7qmWGIfz7f6/hcpzXBj4NjxtG3QabvnYxLY8cPZzrD8ObOiWcGcB3CJyRduVHP3b2eodjaoDD/a/BA=="
+    },
+    "path": [
+      "4TRgXvqx7GuNZvT2iWJtRB8F85vxH3zRXvPe4iYkmiA=",
+      "8v7/RBajPBYYCeKtSk/+89Cd7xZps4vSzza9aJiSOdg=",
+      "lMf9YyNmsOp9XfWIoy5z5HxxI0fu/1sYjqoPAZq3dDQ=",
+      "fgUJnOCSZ/rK6jzZDUiR0jdHgjqq9vqUxR97tdkutBI=",
+      "ov7XyVwjtMThXAYkRkGenoldzymbBlaN4GzVvvUt3L8=",
+      "uGZti2YF4rfbUi/dcbZ8IUAx2ucx7ungwKrHZEK8FMQ=",
+      "BeJ4CTSGVij+ypyh97Bi4IF2DS0zrcuc6slpludwRUk=",
+      "AqvnLDsAppzgDT2W3GBy9aQnrldW1VVUlO5VC1vR8JM="
+    ]
+  },
   "0xc6345f586411e1596538a955e897544ecec76b3f649c3dff2cb46929e4f829b9": {
     "receipt": {
       "version": 1,
