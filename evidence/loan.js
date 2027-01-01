@@ -12,5 +12,17 @@ globalThis.NightkeelLoan = {
       "debt": "6930422749095638140",
       "health": 2648
     }
+  },
+  "0x3ff99246309f1e1e0770de1caa3c964f77bccb0db5773a44dc07d216213620d5": {
+    "before": {
+      "block": 142728701,
+      "debt": "6931248561068842139",
+      "health": 2457
+    },
+    "after": {
+      "block": 142728702,
+      "debt": "6801248612090840771",
+      "health": 2503
+    }
   }
 };
