@@ -66,5 +66,38 @@ globalThis.NightkeelRescues = [
       "called": 1798796234,
       "settled": 1798796236
     }
+  },
+  {
+    "borrower": "0x1081232a2aefd449e84ab8bb666842510106f2e5",
+    "market": "0xfd5840cd36d94d7229439859c0112a4185bc0255",
+    "box": "0xa3f907c5e9b5a165a040f7f0da40989a0c986f86",
+    "factory": "0x8199196538f23abb328390f97bd831c702a3526a",
+    "payout": {
+      "tx": "0x6a8625b2e4596a297024a5157b42ff4c118f2de57f51c05c20cabe050272cda4",
+      "from": "0x073c8a225c8cf9d3f9157f5c1a1dbe02407f5720",
+      "amount": "130000000000000000",
+      "block": 142907770,
+      "time": 1798876846
+    },
+    "rescue": {
+      "tx": "0xbfc5de2e382e24b87d1d7186392fcffc26e56c09e55048095bf951a941630519",
+      "caller": "0xf0534866f1336fba43c65f853f5a9a0bfc432db3",
+      "repaid": "130000000000000000",
+      "returned": "0",
+      "block": 142907779,
+      "time": 1798876850
+    },
+    "note": "Our daily rescue. The fall is simulated. The loan, the payout and the repayment are real.",
+    "orderedAt": 1798876803,
+    "order": {
+      "block": 142907667,
+      "ceiling": "142734146776674192"
+    },
+    "seen": {
+      "accepted": 1798876806,
+      "credit": 1798876848,
+      "called": 1798876850,
+      "settled": 1798876852
+    }
   }
 ];

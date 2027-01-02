@@ -27,6 +27,29 @@ globalThis.NightkeelReceipts = {
       "AqvnLDsAppzgDT2W3GBy9aQnrldW1VVUlO5VC1vR8JM="
     ]
   },
+  "0x6a8625b2e4596a297024a5157b42ff4c118f2de57f51c05c20cabe050272cda4": {
+    "receipt": {
+      "version": 1,
+      "origin": "api.agentsonintents.com/log",
+      "leaf_index": "26436",
+      "opening": "near-intents-agent-api/audit/v1\n{\"action\":\"execute.receipt\",\"createdAt\":\"2027-01-02T08:00:47.585Z\",\"evidenceHash\":\"17bef2cc6ccc4bb127fea795b76b2126589e229ece3ec123de1496d93eeb65d6\",\"resourceId\":\"op_udrDIQINawg0nlgeI4HKl7_N7IYTnp00aUYGXDt_gPA\",\"salt\":\"olq6V0cDmEQjnUkEeLtVz7du346aMfGofs7vJw5+tf8=\"}",
+      "terms": "{\"amount_out\":\"130000000000000000\",\"asset\":\"nep141:bnb-0x55d398326f99059ff775485246999027b3197955.omdep.near\",\"chain\":\"bsc\",\"confidential\":true,\"destination_tx_hash\":\"0x6a8625b2e4596a297024a5157b42ff4c118f2de57f51c05c20cabe050272cda4\",\"intent_hash\":\"8rTUqWbWVcD5FsCwLTSRVabD3tCTetwx7zDo2o8UPExC\",\"max_amount_in\":\"142734146776674192\",\"recipient\":\"0xa3f907c5e9b5a165a040f7f0da40989a0c986f86\",\"reference\":\"nk-ccfc575a8bb9cbf6ba3a61bf35b6f5e88995d79ade84c4cfaa9ed2ef9fe57e7d\",\"type\":\"withdraw\"}"
+    },
+    "head": {
+      "payload": "{\"nonce\":\"bf257ca4aceac89cfd133f214fb5d18d27660381cc5a772aa51c87b6bc913310\",\"checkpoint\":\"api.agentsonintents.com/log\\n26438\\n3TI7AbLbAy7EeVLSqVE5vHBVGXp03Qu9PMQ/Ax7nMxE=\\n\"}",
+      "signature": "tgKJaOfO97Kmt5PBDa2Uvw+4h+PcKHOu/B+AH73TzfpKAiohFfn5f/sui0s01aBkp/MOOgEJUmTXsXdwWalECg=="
+    },
+    "path": [
+      "uhIaElYBtSTQOU9Kye3I6lnRY9K7X3n9EpqI8JqkIsA=",
+      "kqIfv2S4S/FzkopPwwjwsbYCQX5mplQOuZHihL5XKkc=",
+      "+9QgH+hI67FZPv5s4nndwz6pjEUcRb0izwqwCP6yDr8=",
+      "cfVUsW7mRCZ8TyBJmXJjp8PxlHjjPxzwYQWWoBmsr1Y=",
+      "Jc5dWfkj9U2W9eWwTv0qkOGMftN1D09Whj9PEKQ8vV4=",
+      "/f2+3dH7j9C2tW6ha3r9/QX/9T++doJJluwGcMPHzaw=",
+      "BeJ4CTSGVij+ypyh97Bi4IF2DS0zrcuc6slpludwRUk=",
+      "AqvnLDsAppzgDT2W3GBy9aQnrldW1VVUlO5VC1vR8JM="
+    ]
+  },
   "0xc6345f586411e1596538a955e897544ecec76b3f649c3dff2cb46929e4f829b9": {
     "receipt": {
       "version": 1,
