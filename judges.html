@@ -19,7 +19,7 @@
 <script src="drill.js" defer></script>
 </head>
 <body>
-<aside class="disclosure" aria-label="What is real on this page" data-text="banner">Archive · 2 live repayments on BNB Chain, on a loan of our own. The drawings are models.</aside>
+<aside class="disclosure" aria-label="What is real on this page" data-text="banner">Archive · 3 live repayments on BNB Chain, on a loan of our own. The drawings are models.</aside>
 
 <header class="masthead">
   <a class="brand" href="index.html">
@@ -100,7 +100,8 @@ cd nightkeel
 node tools/rescue-record.mjs check</code></pre>
       <p>The command checks the same evidence. It reports “complete”, “INCOMPLETE” for missing evidence or “DOES NOT MATCH” for a contradiction. The archived result follows.</p>
       <pre tabindex="0"><code data-text="check-result">Entry 1: complete
-Entry 2: complete</code></pre>
+Entry 2: complete
+Entry 3: complete</code></pre>
       <p>Our own loan before and after each repayment, and the public trail of the reserve, read again from two nodes:</p>
       <pre tabindex="0"><code>node web/loan.mjs check   <span># debt and health</span>
 node web/trail.mjs check  <span># deposits and ways home</span></code></pre>
@@ -151,7 +152,7 @@ bash verify.sh --fork   <span># adds the real Venus, read-only</span></code></pr
   <div class="scroll" tabindex="0" role="region" aria-labelledby="readiness">
   <table>
     <thead><tr><th scope="col">Claim</th><th scope="col">State</th><th scope="col">File</th><th scope="col">Command, and what it covers</th></tr></thead>
-    <tbody data-block="readiness"><tr><th scope="row">Nightkeel repaid part of a real loan on Venus: 0.13 USDT on 1 January 2027. This was a loan of our own. Our daily rescue. The fall is simulated. The loan, the payout and the repayment are real.</th><td>Live</td><td><a data-repo="web/evidence/rescues.js"><code>web/<wbr>evidence/<wbr>rescues.js</code></a></td><td><code>node tools/<wbr>rescue-record.mjs check</code><span>both nodes and Venus's own event</span></td></tr>
+    <tbody data-block="readiness"><tr><th scope="row">Nightkeel repaid part of a real loan on Venus: 0.13 USDT on 2 January 2027. This was a loan of our own. Our daily rescue. The fall is simulated. The loan, the payout and the repayment are real.</th><td>Live</td><td><a data-repo="web/evidence/rescues.js"><code>web/<wbr>evidence/<wbr>rescues.js</code></a></td><td><code>node tools/<wbr>rescue-record.mjs check</code><span>both nodes and Venus's own event</span></td></tr>
 <tr><th scope="row">Before its first start the watcher checks the contract, the loan, NEAR's rules for the account and a dry payout. If one of them fails, it orders nothing</th><td>Tested, with stand-ins</td><td><a data-repo="watcher/live.ts"><code>watcher/<wbr>live.ts</code></a></td><td><code>node --test watcher/<wbr>test/<wbr>live.test.ts</code><span>each refusal, offline</span></td></tr>
 <tr><th scope="row">Interrupted at each write and at each request in our tests, the watcher still orders one payout and makes one repayment</th><td>Tested, with stand-ins</td><td><a data-repo="watcher/test/resume.test.ts"><code>watcher/<wbr>test/<wbr>resume.test.ts</code></a></td><td><code>node --test watcher/<wbr>test/<wbr>resume.test.ts</code><span>these interruptions, offline</span></td></tr>
 <tr><th scope="row">If Venus pauses repayments, the borrower can take the money out of the box, as long as nobody has repaid the loan with it</th><td>Tested on a copy of BNB Chain</td><td><a data-repo="spike/test/RescueFork.t.sol"><code>spike/<wbr>test/<wbr>RescueFork.t.sol</code></a></td><td><code>bash verify.sh --fork</code><span>the contracts on the real Venus, read-only</span></td></tr></tbody>
@@ -175,7 +176,7 @@ bash verify.sh --fork   <span># adds the real Venus, read-only</span></code></pr
     <div>
       <h3>Not ready</h3>
       <ul>
-        <li data-text="ready-live">The 2 live repayments were small and all on a loan of our own. The first drill used a raised trigger. Later runs have their own labels. These results do not establish performance in a crash.</li>
+        <li data-text="ready-live">The 3 live repayments were small and all on a loan of our own. The first drill used a raised trigger. Later runs have their own labels. These results do not establish performance in a crash.</li>
         <li>The public drill covers only our loan, and we have run the watcher on no other. For your own loan you need a machine that stays on and your own NEAR partner key. The standalone watcher has no built-in stop alert.</li>
         <li data-text="limit-cap">Our first drill allowed one payment with a daily limit of 5.10 USDT at NEAR. Under the standard rule a $10,000 loan would need about 1,315 USDT for its first payment. We have not tested that scale.</li>
         <li data-text="ready-debts">Only 46 of 99 modeled loans owed USDT alone, as the watcher requires.</li>
